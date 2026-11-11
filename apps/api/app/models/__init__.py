@@ -13,6 +13,7 @@ from app.models.seller import (
     SellerPolicy,
 )
 from app.models.shipment import Shipment
+from app.models.session import SessionModel
 from app.models.tracking_event import TrackingEvent
 from app.models.user import User
 
@@ -33,6 +34,7 @@ __all__ = [
     "SellerCustomerLink",
     "SellerOperations",
     "SellerPolicy",
+    "SessionModel",
     "Shipment",
     "TrackingEvent",
     "User",

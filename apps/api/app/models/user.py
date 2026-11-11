@@ -8,6 +8,7 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.models.buyer import Buyer
     from app.models.seller import Seller
+    from app.models.session import SessionModel
 
 
 class User(Base):
@@ -53,5 +54,10 @@ class User(Base):
         "Buyer",
         back_populates="user",
         uselist=False,
+        cascade="all, delete-orphan",
+    )
+    sessions: Mapped[list["SessionModel"]] = relationship(
+        "SessionModel",
+        back_populates="user",
         cascade="all, delete-orphan",
     )

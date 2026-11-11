@@ -21,6 +21,11 @@ from app.core.security import create_session_token, generate_session_csrf_token
 from app.db.base import Base
 from app.db.session import build_engine
 from app.main import app
+from app.models.session import SessionModel
+import hashlib
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
 
 test_engine = build_engine(TEST_DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -61,14 +66,28 @@ def client(db: Session) -> Generator[TestClient, None, None]:
 
 
 @pytest.fixture
-def auth_headers_for_user() -> Any:
+def auth_headers_for_user(db: Session) -> Any:
     def _create_headers(user_id: str, role: str) -> dict[str, str]:
-        token = create_session_token(user_id=user_id, role=role)
-        csrf = generate_session_csrf_token(token)
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        now = datetime.now(UTC)
+        session_row = SessionModel(
+            id=str(uuid.uuid4()),
+            user_id=user_id,
+            token_hash=token_hash,
+            created_at=now,
+            last_seen_at=now,
+            expires_at=now + timedelta(days=7),
+            revoked_at=None,
+        )
+        db.add(session_row)
+        db.commit()
+
+        csrf = generate_session_csrf_token(raw_token)
         return {
-            "Authorization": f"Bearer {token}",
+            "Authorization": f"Bearer {raw_token}",
             "X-CSRF-Token": csrf,
-            "Cookie": f"sr_session={token}; sr_csrf={csrf}",
+            "Cookie": f"sr_session={raw_token}; sr_csrf={csrf}",
         }
 
     return _create_headers

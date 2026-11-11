@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Store,
   LogOut,
+  ShieldOff,
   ShoppingBag,
   Menu,
   X,
@@ -27,11 +28,23 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signingOutAll, setSigningOutAll] = useState(false);
 
   const handleLogout = async () => {
     setSigningOut(true);
     try {
       await apiFetch("/api/v1/auth/logout", { method: "POST" });
+    } catch {
+      // Continue redirect even on network error
+    }
+    router.push("/login");
+    router.refresh();
+  };
+
+  const handleLogoutAll = async () => {
+    setSigningOutAll(true);
+    try {
+      await apiFetch("/api/v1/auth/logout-all", { method: "POST" });
     } catch {
       // Continue redirect even on network error
     }
@@ -117,11 +130,20 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
           <button
             type="button"
             onClick={handleLogout}
-            disabled={signingOut}
+            disabled={signingOut || signingOutAll}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-sm text-xs font-mono text-muted-foreground hover:text-foreground transition-colors hover:bg-foreground/[0.03] disabled:opacity-50 text-left"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleLogoutAll}
+            disabled={signingOut || signingOutAll}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-sm text-xs font-mono text-rose-400/80 hover:text-rose-400 transition-colors hover:bg-rose-500/[0.05] disabled:opacity-50 text-left"
+          >
+            <ShieldOff className="w-3.5 h-3.5" />
+            <span>{signingOutAll ? "Signing Out Everywhere..." : "Sign out of all sessions"}</span>
           </button>
         </div>
       </aside>

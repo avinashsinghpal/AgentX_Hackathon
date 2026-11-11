@@ -9,7 +9,7 @@ and the action must be verified before it is reported as executed.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -21,6 +21,7 @@ from app.db.session import SessionLocal
 from app.models.action import Action
 from app.models.case import Case, CaseMessage
 from app.models.order import Order
+from app.models.session import SessionModel
 from app.models.shipment import Shipment
 from app.services.actions.service import ActionService
 from app.services.approvals import ApprovalService
@@ -274,6 +275,25 @@ def scheduled_monitor_tick() -> None:
         logger.error("Error during scheduled monitor tick: %s", exc)
 
 
+def purge_expired_sessions() -> int:
+    """Purge sessions expired or revoked past 30 days to keep the sessions table bounded."""
+    cutoff = datetime.now(UTC) - timedelta(days=30)
+    try:
+        with SessionLocal() as db:
+            deleted = (
+                db.query(SessionModel)
+                .filter((SessionModel.expires_at < cutoff) | (SessionModel.revoked_at < cutoff))
+                .delete(synchronize_session=False)
+            )
+            db.commit()
+            if deleted > 0:
+                logger.info("Purged %d expired sessions older than 30 days.", deleted)
+            return deleted
+    except Exception as exc:
+        logger.error("Error during expired session purge: %s", exc)
+        return 0
+
+
 def start_proactive_monitor() -> None:
     if not scheduler.running:
         scheduler.add_job(
@@ -281,6 +301,12 @@ def start_proactive_monitor() -> None:
             "interval",
             seconds=60,
             id="proactive_delay_monitor",
+        )
+        scheduler.add_job(
+            purge_expired_sessions,
+            "interval",
+            hours=1,
+            id="purge_expired_sessions",
         )
         scheduler.start()
         logger.info(

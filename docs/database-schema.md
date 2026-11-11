@@ -10,6 +10,7 @@ throwaway local runs. The schema is created exclusively by Alembic
 erDiagram
     users ||--o| buyers : "buyer profile"
     users ||--o| sellers : "seller profile"
+    users ||--o{ sessions : "active sessions"
     sellers ||--|| seller_operations : "operations"
     sellers ||--o{ seller_policies : "versions"
     sellers ||--o{ orders : "sells"
@@ -42,6 +43,17 @@ erDiagram
         int total_amount "minor units"
         string currency
         json items "legacy snapshot"
+    }
+    sessions {
+        string id PK
+        string user_id FK
+        string token_hash "SHA-256 unique, indexed"
+        datetime created_at
+        datetime last_seen_at "throttled write"
+        datetime expires_at "7 days default"
+        datetime revoked_at "nullable, indexed"
+        string user_agent "nullable"
+        string ip "nullable"
     }
     order_items {
         string id PK
@@ -211,6 +223,8 @@ buyer links them.
 | `3d74bdde4fe4` | Core domain tables. Never rewritten. |
 | `9a1f0b6c4d21` | Normalized order/tracking tables, policy evaluations, actions, verification, audit chain metadata, integrity constraints, backfills. |
 | `c4b7e2d9a1f3` | Policy publication metadata: `currency`, `content_sha256`, `source`, `published_by_user_id`; backfills checksums and currency for existing versions. |
+| `e2a1b5c8f304` | Order customer ownership: adds `customer_email` column and index to `orders`, backfills from buyer account emails. |
+| `f5a8b2c1d9e4` | Server-side sessions table: `token_hash` indexing, idle timeout tracking, single-session revocation, sign-out-of-all-devices. |
 
 The incremental revisions are reversible. Downgrading `9a1f0b6c4d21` drops the
 normalized/action tables (execution and evaluation history cannot be reconstructed)

@@ -12,9 +12,15 @@ Verifies:
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.core.security import create_session_token, generate_csrf_token
+from datetime import UTC, datetime, timedelta
+import hashlib
+import secrets
+import uuid
+
+from app.core.security import generate_csrf_token, generate_session_csrf_token
 from app.models.buyer import Buyer
 from app.models.seller import Seller
+from app.models.session import SessionModel
 from app.models.user import User
 
 
@@ -30,9 +36,21 @@ def _create_buyer_user(db: Session, email: str = "csrf_buyer@example.com") -> tu
     db.flush()
     buyer = Buyer(user_id=user.id)
     db.add(buyer)
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = datetime.now(UTC)
+    session_row = SessionModel(
+        id=str(uuid.uuid4()),
+        user_id=user.id,
+        token_hash=token_hash,
+        created_at=now,
+        last_seen_at=now,
+        expires_at=now + timedelta(days=7),
+        revoked_at=None,
+    )
+    db.add(session_row)
     db.commit()
-    token = create_session_token(user_id=user.id, role="buyer")
-    return user, buyer, token
+    return user, buyer, raw_token
 
 
 def test_safe_methods_exempt_from_csrf(client: TestClient, db: Session) -> None:

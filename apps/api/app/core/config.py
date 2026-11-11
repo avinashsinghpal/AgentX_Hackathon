@@ -53,6 +53,10 @@ class Settings(BaseSettings):
 
     PROACTIVE_MONITOR_INTERVAL_MINUTES: int = 60
 
+    # Session Lifetimes
+    SESSION_ABSOLUTE_LIFETIME_SECONDS: int = 7 * 24 * 3600  # 7 days
+    SESSION_IDLE_TIMEOUT_SECONDS: int = 24 * 3600  # 24 hours
+
     # Rate Limiting
     RATE_LIMIT_STORAGE_URI: str = "memory://"
     RATE_LIMIT_DEFAULT: str = "120/minute"

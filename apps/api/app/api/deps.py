@@ -1,9 +1,12 @@
 from collections.abc import Callable, Generator
+from datetime import UTC, datetime
+import hashlib
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import (
     decode_session_token,
     verify_csrf_token,
@@ -12,6 +15,7 @@ from app.core.security import (
 from app.db.session import SessionLocal
 from app.models.buyer import Buyer
 from app.models.seller import Seller
+from app.models.session import SessionModel
 from app.models.user import User
 
 
@@ -73,21 +77,48 @@ def get_current_user(
             detail="Authentication required. Please sign in.",
         )
 
-    payload = decode_session_token(token)
-    if not payload:
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    session = db.query(SessionModel).filter(SessionModel.token_hash == token_hash).first()
+    if not session:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired or invalid. Please sign in again.",
         )
 
-    user_id = payload.get("sub")
-    if not user_id:
+    if session.revoked_at is not None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Malformed session token.",
+            detail="Session has been revoked. Please sign in again.",
         )
 
-    user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    now = datetime.now(UTC)
+
+    # Absolute expiry check (7 days default)
+    expires_at = session.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at < now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired. Please sign in again.",
+        )
+
+    # Idle timeout check (24 hours default)
+    last_seen = session.last_seen_at
+    if last_seen.tzinfo is None:
+        last_seen = last_seen.replace(tzinfo=UTC)
+    if (now - last_seen).total_seconds() > settings.SESSION_IDLE_TIMEOUT_SECONDS:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired due to inactivity. Please sign in again.",
+        )
+
+    # Throttled write: update last_seen_at at most once every 60 seconds per session
+    if (now - last_seen).total_seconds() >= 60:
+        session.last_seen_at = now
+        db.commit()
+
+    user = db.query(User).filter(User.id == session.user_id, User.is_active.is_(True)).first()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -120,15 +151,30 @@ def get_optional_current_user(
     if not token:
         return None
 
-    payload = decode_session_token(token)
-    if not payload:
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    session = db.query(SessionModel).filter(SessionModel.token_hash == token_hash).first()
+    if not session or session.revoked_at is not None:
         return None
 
-    user_id = payload.get("sub")
-    if not user_id:
+    now = datetime.now(UTC)
+
+    expires_at = session.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at < now:
         return None
 
-    return db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    last_seen = session.last_seen_at
+    if last_seen.tzinfo is None:
+        last_seen = last_seen.replace(tzinfo=UTC)
+    if (now - last_seen).total_seconds() > settings.SESSION_IDLE_TIMEOUT_SECONDS:
+        return None
+
+    if (now - last_seen).total_seconds() >= 60:
+        session.last_seen_at = now
+        db.commit()
+
+    return db.query(User).filter(User.id == session.user_id, User.is_active.is_(True)).first()
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

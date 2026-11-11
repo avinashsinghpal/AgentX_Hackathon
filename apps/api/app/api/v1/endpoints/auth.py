@@ -1,25 +1,29 @@
+from datetime import UTC, datetime, timedelta
+import hashlib
+import secrets
 from typing import Any
+import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser, get_token_from_request
 from app.core.config import settings
 from app.core.limiter import (
     check_failed_login_limit,
     clear_failed_logins,
+    get_client_ip,
     limiter,
     record_failed_login,
 )
 from app.core.security import (
-    create_session_token,
-    decode_session_token,
-    generate_csrf_token,
     generate_session_csrf_token,
     hash_password,
     verify_password,
 )
 from app.models.buyer import Buyer
 from app.models.seller import Seller, SellerOperations
+from app.models.session import SessionModel
 from app.models.user import User
 from app.schemas.auth import (
     AuthResponse,
@@ -28,23 +32,48 @@ from app.schemas.auth import (
     SellerRegisterRequest,
     UserResponse,
 )
+from app.services.audit import AuditLogService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
-def _set_auth_cookies(response: Response, user_id: str, role: str) -> tuple[str, str]:
-    session_token = create_session_token(user_id=user_id, role=role)
-    csrf_token = generate_session_csrf_token(session_token)
+def _create_user_session(
+    db: Session,
+    response: Response,
+    user_id: str,
+    ip: str | None = None,
+    user_agent: str | None = None,
+) -> tuple[str, str]:
+    """Generate an opaque random session token, persist its SHA-256 hash in DB, and set cookies."""
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = datetime.now(UTC)
+    expires_at = now + timedelta(seconds=settings.SESSION_ABSOLUTE_LIFETIME_SECONDS)
 
+    session_row = SessionModel(
+        id=str(uuid.uuid4()),
+        user_id=user_id,
+        token_hash=token_hash,
+        created_at=now,
+        last_seen_at=now,
+        expires_at=expires_at,
+        revoked_at=None,
+        user_agent=user_agent[:512] if user_agent else None,
+        ip=ip[:64] if ip else None,
+    )
+    db.add(session_row)
+    db.commit()
+
+    csrf_token = generate_session_csrf_token(raw_token)
     is_prod = settings.ENV == "production"
 
     response.set_cookie(
         key="sr_session",
-        value=session_token,
+        value=raw_token,
         httponly=True,
         samesite="lax",
         secure=is_prod,
-        max_age=settings.SESSION_EXPIRY_SECONDS,
+        max_age=settings.SESSION_ABSOLUTE_LIFETIME_SECONDS,
         path="/",
     )
     response.set_cookie(
@@ -53,10 +82,10 @@ def _set_auth_cookies(response: Response, user_id: str, role: str) -> tuple[str,
         httponly=False,  # Readable by frontend for X-CSRF-Token header
         samesite="lax",
         secure=is_prod,
-        max_age=settings.SESSION_EXPIRY_SECONDS,
+        max_age=settings.SESSION_ABSOLUTE_LIFETIME_SECONDS,
         path="/",
     )
-    return session_token, csrf_token
+    return raw_token, csrf_token
 
 
 def _clear_auth_cookies(response: Response) -> None:
@@ -114,7 +143,9 @@ def register_seller(
     db.commit()
     db.refresh(user)
 
-    session_token, csrf_token = _set_auth_cookies(response, user.id, user.role)
+    client_ip = get_client_ip(request)
+    user_agent = request.headers.get("user-agent")
+    session_token, csrf_token = _create_user_session(db, response, user.id, ip=client_ip, user_agent=user_agent)
 
     return AuthResponse(
         user=UserResponse.model_validate(user),
@@ -163,7 +194,9 @@ def register_buyer(
     db.commit()
     db.refresh(user)
 
-    session_token, csrf_token = _set_auth_cookies(response, user.id, user.role)
+    client_ip = get_client_ip(request)
+    user_agent = request.headers.get("user-agent")
+    session_token, csrf_token = _create_user_session(db, response, user.id, ip=client_ip, user_agent=user_agent)
 
     return AuthResponse(
         user=UserResponse.model_validate(user),
@@ -199,7 +232,9 @@ def login(
 
     clear_failed_logins(data.email)
 
-    session_token, csrf_token = _set_auth_cookies(response, user.id, user.role)
+    client_ip = get_client_ip(request)
+    user_agent = request.headers.get("user-agent")
+    session_token, csrf_token = _create_user_session(db, response, user.id, ip=client_ip, user_agent=user_agent)
 
     tenant_info = {}
     if user.role == "seller":
@@ -232,11 +267,79 @@ def login(
 
 @router.post("/logout")
 def logout(
-    current_user: OptionalCurrentUser,
+    request: Request,
     response: Response,
+    db: DbSession,
+    current_user: OptionalCurrentUser,
 ) -> dict[str, Any]:
+    token = get_token_from_request(request)
+    if token:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        session_row = db.query(SessionModel).filter(SessionModel.token_hash == token_hash).first()
+        if session_row and session_row.revoked_at is None:
+            session_row.revoked_at = datetime.now(UTC)
+            db.commit()
+            actor_role = current_user.role if current_user else "user"
+            actor_id = current_user.id if current_user else session_row.user_id
+            seller_id = (
+                current_user.seller.id
+                if current_user and getattr(current_user, "seller", None)
+                else None
+            )
+            AuditLogService.log_action(
+                db=db,
+                action="auth.logout",
+                actor_role=actor_role,
+                actor_id=actor_id,
+                seller_id=seller_id,
+                payload={"session_id": session_row.id},
+            )
     _clear_auth_cookies(response)
     return {"success": True, "message": "Signed out successfully."}
+
+
+@router.post("/logout-all")
+def logout_all(
+    request: Request,
+    response: Response,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    now = datetime.now(UTC)
+    active_sessions = (
+        db.query(SessionModel)
+        .filter(
+            SessionModel.user_id == current_user.id,
+            SessionModel.revoked_at.is_(None),
+            SessionModel.expires_at > now,
+        )
+        .all()
+    )
+    revoked_count = len(active_sessions)
+    for s in active_sessions:
+        s.revoked_at = now
+    db.commit()
+
+    seller_id = (
+        current_user.seller.id
+        if current_user and getattr(current_user, "seller", None)
+        else None
+    )
+    AuditLogService.log_action(
+        db=db,
+        action="auth.logout_all",
+        actor_role=current_user.role,
+        actor_id=current_user.id,
+        seller_id=seller_id,
+        payload={"revoked_count": revoked_count},
+    )
+
+    _clear_auth_cookies(response)
+    return {
+        "success": True,
+        "message": f"Signed out of {revoked_count} active session(s).",
+        "revoked_count": revoked_count,
+    }
 
 
 @router.post("/refresh")
@@ -251,15 +354,32 @@ def refresh_session(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired or invalid.",
         )
-    payload = decode_session_token(token)
-    if not payload:
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    session_row = db.query(SessionModel).filter(SessionModel.token_hash == token_hash).first()
+    if not session_row or session_row.revoked_at is not None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired or invalid.",
         )
-    user_id = payload.get("sub")
-    role = payload.get("role", "buyer")
-    _, new_csrf = _set_auth_cookies(response, user_id, role)
+    now = datetime.now(UTC)
+    expires_at = session_row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at < now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired.",
+        )
+    new_csrf = generate_session_csrf_token(token)
+    response.set_cookie(
+        key="sr_csrf",
+        value=new_csrf,
+        httponly=False,
+        samesite="lax",
+        secure=settings.ENV == "production",
+        max_age=settings.SESSION_ABSOLUTE_LIFETIME_SECONDS,
+        path="/",
+    )
     return {"status": "ok", "csrf_token": new_csrf}
 
 
