@@ -17,6 +17,10 @@ os.environ["SECRET_KEY"] = "test-secret-key-32-chars-minimum-abcdef123456"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 from app.api.deps import get_db
+from app.core.config import settings
+
+settings.DEMO_MODE = True
+settings.SEED_DEMO = True
 from app.core.security import create_session_token, generate_session_csrf_token
 from app.db.base import Base
 from app.db.session import build_engine

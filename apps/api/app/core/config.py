@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     MAX_UPLOAD_BYTES: int = 5 * 1024 * 1024  # 5 MB
     UPLOAD_DIR: str = "./uploads"
 
+    DEMO_MODE: bool = False
     SEED_DEMO: bool = False
 
     GEMINI_API_KEY: str | None = None
@@ -102,6 +103,9 @@ class Settings(BaseSettings):
                     "AUDIT_HMAC_KEY must be explicitly configured with at least 32 characters "
                     "outside development/testing."
                 )
+
+            if self.DEMO_MODE or self.SEED_DEMO:
+                raise ValueError("DEMO_MODE and SEED_DEMO must not be enabled in production.")
         else:
             if not self.DATABASE_URL:
                 self.DATABASE_URL = DEV_FALLBACK_DATABASE_URL

@@ -29,6 +29,8 @@ from app.schemas.policy import PolicySchema, policy_to_yaml
 
 
 def seed_demo_accounts() -> None:
+    if os.environ.get("ENV", "").lower() in {"production", "prod", "staging"}:
+        raise RuntimeError("Refusing to seed demo accounts in production environment.")
     Base.metadata.create_all(bind=engine)
     db = next(get_db())
 

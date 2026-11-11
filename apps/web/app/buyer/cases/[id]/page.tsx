@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
+import { isDemoMode } from "@/lib/demo";
 
 interface CaseDetail {
   case: {
@@ -151,13 +152,13 @@ export default function CaseRoomPage() {
       if (res.ok) {
         const data = await res.json();
         setDetail(data);
-      } else if (caseId === "demo" || caseId === "CAS-1001") {
+      } else if (isDemoMode() && (caseId === "demo" || caseId === "CAS-1001")) {
         setDetail(DEMO_CASE_DETAIL);
       } else {
         toast.error("Failed to load resolution room");
       }
     } catch {
-      if (caseId === "demo" || caseId === "CAS-1001") {
+      if (isDemoMode() && (caseId === "demo" || caseId === "CAS-1001")) {
         setDetail(DEMO_CASE_DETAIL);
       } else {
         toast.error("Network error while connecting to resolution room");

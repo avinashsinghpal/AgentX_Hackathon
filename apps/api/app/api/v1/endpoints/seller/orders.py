@@ -2,9 +2,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentSeller, DbSession
+from app.core.config import settings
 from app.models.order import Order
 from app.models.shipment import Shipment
 from app.services.audit import AuditLogService
@@ -95,6 +96,15 @@ def seed_demo_orders(
     seller: CurrentSeller,
     db: DbSession,
 ) -> dict[str, Any]:
+    env = (settings.ENV or "").lower()
+    if env in {"production", "prod", "staging"} or not (settings.DEMO_MODE or settings.SEED_DEMO):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "DEMO_MODE_DISABLED",
+                "message": "Demo order seeding is disabled in this environment.",
+            },
+        )
     now = datetime.now(UTC)
 
     scenarios: list[DemoScenario] = [

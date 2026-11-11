@@ -19,6 +19,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
+import { isDemoMode } from "@/lib/demo";
 
 interface InviteItem {
   id: string;
@@ -48,6 +49,11 @@ export default function SellerCustomersPage() {
   const [generatingInvite, setGeneratingInvite] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    setDemoEnabled(isDemoMode());
+  }, []);
 
   const fetchData = async () => {
     try {
@@ -184,15 +190,17 @@ export default function SellerCustomersPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Reload</span>
           </button>
-          <button
-            type="button"
-            onClick={handleSeedDemoOrders}
-            disabled={seeding}
-            className="h-10 px-5 rounded-full bg-foreground text-background text-xs font-mono font-medium hover:opacity-90 transition-opacity flex items-center gap-2"
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span>{seeding ? "Generating..." : "Seed 4 Demo Orders"}</span>
-          </button>
+          {demoEnabled && (
+            <button
+              type="button"
+              onClick={handleSeedDemoOrders}
+              disabled={seeding}
+              className="h-10 px-5 rounded-full bg-foreground text-background text-xs font-mono font-medium hover:opacity-90 transition-opacity flex items-center gap-2"
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span>{seeding ? "Generating..." : "Seed 4 Demo Orders"}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -379,9 +387,13 @@ export default function SellerCustomersPage() {
         {orders.length === 0 ? (
           <EmptyState
             title="No orders yet"
-            description="Generate the 4 standard test scenario orders to test buyer claims and escalation flows."
-            actionLabel="Generate 4 Test Scenario Orders"
-            onAction={handleSeedDemoOrders}
+            description={
+              demoEnabled
+                ? "Generate the 4 standard test scenario orders to test buyer claims and escalation flows."
+                : "No orders have been synchronized or created for this store yet."
+            }
+            actionLabel={demoEnabled ? "Generate 4 Test Scenario Orders" : undefined}
+            onAction={demoEnabled ? handleSeedDemoOrders : undefined}
             icon={Package}
           />
         ) : (

@@ -1,22 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag, ArrowLeft, ArrowRight, Loader2, Sparkles, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
+import { getDemoCredentials, isDemoMode } from "@/lib/demo";
 
 export default function BuyerLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("buyer@example.com");
-  const [password, setPassword] = useState("Password123!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    setDemoEnabled(isDemoMode());
+  }, []);
 
   const fillDemo = () => {
-    setEmail("buyer@example.com");
-    setPassword("Password123!");
+    const creds = getDemoCredentials("buyer");
+    if (!creds) return;
+    setEmail(creds.email);
+    setPassword(creds.password);
     setError(null);
   };
 
@@ -83,15 +91,17 @@ export default function BuyerLoginPage() {
               <h1 className="text-2xl font-display tracking-tight">Buyer Sign In</h1>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={fillDemo}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono text-[#a78bfa] border border-[#a78bfa]/30 rounded hover:bg-[#a78bfa]/10 transition-colors"
-            title="Auto-fill verified demo buyer credentials"
-          >
-            <Sparkles className="w-3 h-3" />
-            Demo
-          </button>
+          {demoEnabled && (
+            <button
+              type="button"
+              onClick={fillDemo}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono text-[#a78bfa] border border-[#a78bfa]/30 rounded hover:bg-[#a78bfa]/10 transition-colors"
+              title="Auto-fill verified demo buyer credentials"
+            >
+              <Sparkles className="w-3 h-3" />
+              Demo
+            </button>
+          )}
         </div>
 
         <p className="text-xs text-muted-foreground mb-6">
@@ -115,7 +125,7 @@ export default function BuyerLoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="buyer@example.com"
+              placeholder="name@domain.com"
               className="w-full h-11 px-3.5 rounded-sm bg-background border border-border text-sm font-sans focus:outline-none focus:border-foreground transition-colors"
             />
           </div>
@@ -125,13 +135,15 @@ export default function BuyerLoginPage() {
               <label className="text-xs font-mono text-muted-foreground uppercase">
                 Password
               </label>
-              <button
-                type="button"
-                onClick={fillDemo}
-                className="text-[11px] font-mono text-muted-foreground hover:text-foreground"
-              >
-                Use Password123!
-              </button>
+              {demoEnabled && (
+                <button
+                  type="button"
+                  onClick={fillDemo}
+                  className="text-[11px] font-mono text-muted-foreground hover:text-foreground"
+                >
+                  Use demo credentials
+                </button>
+              )}
             </div>
             <input
               type="password"
