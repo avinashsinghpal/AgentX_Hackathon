@@ -59,11 +59,13 @@ def activate_seller(
     seller: CurrentSeller,
     db: DbSession,
 ) -> dict[str, Any]:
+    # Operations row must exist (created during onboarding step 2).
+    # warehouse_pincodes are optional — smaller merchants may not use pincode-based routing.
     ops = db.query(SellerOperations).filter(SellerOperations.seller_id == seller.id).first()
-    if not ops or len(ops.warehouse_pincodes) == 0:
+    if not ops:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot activate: Operations configuration (warehouse PIN codes) is required.",
+            detail="Cannot activate: Operations configuration must be saved first.",
         )
 
     active_policy = (
