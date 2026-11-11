@@ -140,7 +140,7 @@ class FakeLLMClient(LLMClient):
 class GeminiLLMClient(LLMClient):
     """Live LLM client using Google Gemini via REST API."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash"):
+    def __init__(self, api_key: str, model: str = "gemini-3.1-flash-lite-preview"):
         self.api_key = api_key
         self.model = model
         self.base_url = "https://generativelanguage.googleapis.com/v1beta"
@@ -205,7 +205,10 @@ def get_llm_client() -> LLMClient:
     """Returns the appropriate LLMClient based on environment configuration."""
     api_key = getattr(settings, "GEMINI_API_KEY", None)
     provider = (getattr(settings, "LLM_PROVIDER", "fake") or "fake").strip().lower()
-    model = (getattr(settings, "LLM_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash").strip()
+    model = (
+        getattr(settings, "LLM_MODEL", "gemini-3.1-flash-lite-preview")
+        or "gemini-3.1-flash-lite-preview"
+    ).strip()
 
     if provider == "gemini" and api_key and api_key.strip():
         return GeminiLLMClient(api_key=api_key.strip(), model=model)

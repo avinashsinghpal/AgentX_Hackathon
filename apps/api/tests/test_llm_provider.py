@@ -29,9 +29,9 @@ def test_settings_rejects_invalid_llm_provider():
 
 def test_settings_defaults_to_gemini_model_and_no_anthropic_field():
     """ANTHROPIC_API_KEY must be removed and default LLM_MODEL must be Gemini."""
-    s = Settings()
+    s = Settings(_env_file=None)
     assert not hasattr(s, "ANTHROPIC_API_KEY")
-    assert s.LLM_MODEL == "gemini-2.5-flash"
+    assert s.LLM_MODEL == "gemini-3.1-flash-lite-preview"
 
 
 @pytest.mark.asyncio
@@ -83,3 +83,4 @@ def test_get_llm_client_passes_configured_model():
         settings.LLM_PROVIDER = orig_provider
         settings.GEMINI_API_KEY = orig_key
         settings.LLM_MODEL = orig_model
+

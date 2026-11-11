@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentBuyer, DbSession
+from app.core.logging import logger
 from app.models.case import Case, CaseMessage
 from app.models.order import Order
 from app.models.seller import Seller
@@ -16,6 +17,7 @@ from app.schemas.buyer import (
     CaseMessageItem,
     CaseSummaryItem,
 )
+from app.services.agent.orchestrator import ResolutionOrchestrator
 from app.services.audit import AuditLogService
 from app.services.evidence import attach_case_evidence, case_evidence_ids
 from app.services.orders import order_items_payload
@@ -24,7 +26,7 @@ router = APIRouter(prefix="/cases", tags=["Buyer Cases"])
 
 
 @router.post("", response_model=CaseSummaryItem)
-def create_case(
+async def create_case(
     data: CaseCreateRequest,
     buyer: CurrentBuyer,
     db: DbSession,
@@ -103,27 +105,6 @@ def create_case(
         message=data.customer_narrative,
     )
     db.add(initial_buyer_msg)
-
-    # Initial Agent Acknowledgment message
-    initial_agent_msg = CaseMessage(
-        case_id=new_case.id,
-        sender_role="agent",
-        message=(
-            f"Hello. I am the autonomous resolution agent for {order.seller.store_name if order.seller else 'this merchant'}. "
-            f"I have received your inquiry regarding order {order.order_number} and am cross-referencing "
-            f"courier records and merchant return policies now."
-        ),
-        tool_calls=[
-            {
-                "tool_name": "verify_order_record",
-                "tool_args": {"order_number": order.order_number},
-                "outcome": "Order record retrieved. Payment status verified.",
-                "timestamp": now.isoformat(),
-            }
-        ],
-    )
-    db.add(initial_agent_msg)
-
     db.commit()
     db.refresh(new_case)
 
@@ -142,6 +123,37 @@ def create_case(
             "evidence_count": len(data.evidence_urls),
         },
     )
+
+    # Immediately evaluate the complaint against the merchant's active policy
+    # and generate the resolution agent response (Gemini).
+    try:
+        orchestrator = ResolutionOrchestrator(db=db)
+        await orchestrator.process_case_resolution(case_id=new_case.id)
+        db.refresh(new_case)
+    except Exception:
+        logger.exception("Initial auto-resolution failed for case %s; recording fallback ack.", new_case.id)
+        db.rollback()
+        seller_fallback = db.query(Seller).filter(Seller.id == order.seller_id).first()
+        fallback_ack = CaseMessage(
+            case_id=new_case.id,
+            sender_role="agent",
+            message=(
+                f"Hello. I am the autonomous resolution agent for {seller_fallback.store_name if seller_fallback else 'this merchant'}. "
+                f"I have received your inquiry regarding order {order.order_number} and am cross-referencing "
+                f"courier records and merchant return policies now."
+            ),
+            tool_calls=[
+                {
+                    "tool_name": "verify_order_record",
+                    "tool_args": {"order_number": order.order_number},
+                    "outcome": "Order record retrieved. Payment status verified.",
+                    "timestamp": now.isoformat(),
+                }
+            ],
+        )
+        db.add(fallback_ack)
+        db.commit()
+        db.refresh(new_case)
 
     seller = db.query(Seller).filter(Seller.id == new_case.seller_id).first()
 

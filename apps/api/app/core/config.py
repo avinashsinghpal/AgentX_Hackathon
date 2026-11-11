@@ -43,7 +43,7 @@ class Settings(BaseSettings):
 
     GEMINI_API_KEY: str | None = None
     LLM_PROVIDER: str = "fake"
-    LLM_MODEL: str = "gemini-2.5-flash"
+    LLM_MODEL: str = "gemini-3.1-flash-lite-preview"
 
     SMTP_HOST: str | None = None
     SMTP_PORT: int | None = None
