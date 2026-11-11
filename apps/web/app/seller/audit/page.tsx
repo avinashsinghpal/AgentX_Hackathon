@@ -188,7 +188,7 @@ export default function SellerAuditPage() {
           <div className="flex items-center gap-2 mb-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span className="text-[11px] font-mono uppercase text-muted-foreground tracking-wider">
-              Cryptographic Immutability
+              Cryptographic Tamper-Evidence
             </span>
           </div>
           <h1 className="font-display text-3xl md:text-4xl tracking-tight text-foreground">
@@ -308,7 +308,7 @@ export default function SellerAuditPage() {
       {filteredEntries.length === 0 ? (
         <EmptyState
           title="No audit entries found"
-          description="Actions performed by merchant administrators or the resolution agent will automatically generate immutable hash-chained records here."
+          description="Actions performed by merchant administrators or the resolution agent will automatically generate tamper-evident hash-chained records here."
           icon={ScrollText}
         />
       ) : (

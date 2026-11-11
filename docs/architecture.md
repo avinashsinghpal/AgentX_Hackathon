@@ -16,7 +16,7 @@ SellerResolve operates as an autonomous operational resolution engine:
 2. **Decides** eligibility using the seller's deterministic policies (not LLM discretion).
 3. **Acts** safely by creating return labels, triggering refunds, or escalating to the seller.
 4. **Verifies** the operational outcome with external courier and payment connectors.
-5. **Logs** every turn, tool invocation, and decision into a mathematically tamper-evident SHA-256 chained audit trail.
+5. **Logs** every turn, tool invocation, and decision into a mathematically tamper-evident HMAC-SHA256 chained audit trail.
 
 ---
 
@@ -54,7 +54,7 @@ flowchart TD
         end
 
         subgraph AuditEngine ["Cryptographic Audit Engine"]
-            HashChain["SHA-256 Append-Only Chaining"]
+            HashChain["HMAC-SHA256 Append-Only Chaining"]
             GenesisBlock["Deterministic Genesis Hash"]
             TamperDetector["Mathematical Chain Verifier"]
             CSVStream["Streaming CSV Exporter"]
@@ -130,7 +130,7 @@ sequenceDiagram
     Tools-->>Orch: verified success / failure / timeout
     Note over Orch: Only a verified success sets case.decision = executed
 
-    Orch->>Audit: Append Audit Record (SHA-256 Chained)
+    Orch->>Audit: Append Audit Record (HMAC-SHA256 Chained)
     Audit-->>Orch: Record Hash & Sequence
 
     Orch->>LLM: Generate Grounded Explanation (Zero Emoji System Prompt)
@@ -161,11 +161,12 @@ sequenceDiagram
 - A buyer cannot access or resolve claims for another buyer's orders.
 - Multi-tenant seller separation is enforced across every query.
 
-### 3. Cryptographic Audit Log (SHA-256 Hash Chaining)
-- Every audit record contains:
-  $$\text{Record Hash} = \text{SHA256}(\text{prev\_hash} \parallel \text{timestamp} \parallel \text{seller\_id} \parallel \text{case\_id} \parallel \text{action} \parallel \text{payload})$$
+### 3. Cryptographic Audit Log (HMAC-SHA256 Hash Chaining)
+- Every new audit record (`hash_version=2`) contains a keyed digest using server secret `AUDIT_HMAC_KEY`:
+  $$\text{Record Hash} = \text{HMAC-SHA256}(\text{AUDIT\_HMAC\_KEY}, \text{prev\_hash} \parallel \text{timestamp} \parallel \text{seller\_id} \parallel \text{case\_id} \parallel \text{actor\_id} \parallel \text{actor\_role} \parallel \text{action} \parallel \text{payload})$$
+- Legacy records with `hash_version=1` remain backward-verifiable via unkeyed SHA-256.
 - The genesis record links to an initial genesis hash.
-- Any manual modification, deletion, or reordering of records mathematically invalidates subsequent hashes and is instantly caught by `AuditLogService.verify_chain()`.
+- Any manual modification, deletion, reordering, or unkeyed forgery mathematically invalidates the chain and is caught by `AuditLogService.verify_chain()`.
 
 ### 4. Proactive Background Monitor
 - An automated scheduler checks active in-transit shipments without waiting for a customer complaint.

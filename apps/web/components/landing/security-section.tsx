@@ -44,9 +44,9 @@ const safeguards = [
     icon: ScrollText,
     title: "Hash-Chained Audit Trail",
     subtitle: "Verifiable record of every step",
-    description: "Every tool call, carrier scan timestamp, policy evaluation branch, and issued action is immutably logged with SHA-256 hash chaining.",
+    description: "Every tool call, carrier scan timestamp, policy evaluation branch, and issued action is recorded in a tamper-evident HMAC-SHA256 hash chain.",
     image: "/images/audit.jpg",
-    metric: "SHA-256",
+    metric: "HMAC-SHA256",
     metricLabel: "Cryptographic tamper-evidence",
   },
 ];
@@ -56,7 +56,7 @@ const architecturalGuarantees = [
   "Zero LLM Policy Authority",
   "Idempotent Action Execution",
   "Scoped Data Access",
-  "Immutable Audit Trail",
+  "Tamper-Evident Audit Trail",
 ];
 
 export function SecuritySection() {

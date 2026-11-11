@@ -43,7 +43,7 @@ const steps = [
     title: "Verify, notify & log",
     tag: "Audit trail",
     description:
-      "Outcome is verified against carrier/payment API, buyer is notified with next steps, and complete investigation is written to the immutable audit log.",
+      "Outcome is verified against carrier/payment API, buyer is notified with next steps, and complete investigation is written to the tamper-evident audit log.",
   },
 ];
 

@@ -85,7 +85,7 @@ def activate_seller(
     db.commit()
     db.refresh(seller)
 
-    # Log activation in immutable audit trail
+    # Log activation in tamper-evident audit trail
     AuditLogService.log_action(
         db=db,
         action="seller.activated",

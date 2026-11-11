@@ -37,7 +37,7 @@ const frictions = [
     title: "Zero Traceability",
     icon: History,
     description:
-      "Traditional support tickets close with no immutable audit trail of what was checked, who approved the exception, or which carrier scan validated the claim.",
+      "Traditional support tickets close with no tamper-evident audit trail of what was checked, who approved the exception, or which carrier scan validated the claim.",
   },
 ];
 

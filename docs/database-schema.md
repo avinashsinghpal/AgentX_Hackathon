@@ -215,15 +215,18 @@ buyer links them.
 
 ## 5. Audit chain
 
-- Each seller has its own SHA-256 chain: `chain_key = seller_id`; legacy/global
+- Each seller has its own tamper-evident chain: `chain_key = seller_id`; legacy/global
   rows use `__global__`.
 - `audit_chain_state` stores the head (`last_hash`, `last_sequence`) and is locked
   with `SELECT ... FOR UPDATE` while appending, which serializes concurrent writes
   per seller.
 - Appends are part of the caller's transaction (`log_action(..., commit=False)`),
   so a failed business transaction does not leave a "successful" audit entry.
-- Pre-existing rows keep their stored hashes and payloads; the migration only adds
-  `chain_key`/`sequence` metadata and rebuilds `audit_chain_state`.
+- `hash_version` records the cryptographic hashing algorithm:
+  - `1`: Legacy unkeyed SHA-256.
+  - `2`: Keyed HMAC-SHA256 using server `AUDIT_HMAC_KEY`.
+- `verify_chain` verifies every record against its designated `hash_version` and detects
+  unauthorized record modification or unkeyed forgery.
 
 ## 6. Migration history
 
@@ -236,6 +239,7 @@ buyer links them.
 | `e2a1b5c8f304` | Order customer ownership: adds `customer_email` column and index to `orders`, backfills from buyer account emails. |
 | `f5a8b2c1d9e4` | Server-side sessions table: `token_hash` indexing, idle timeout tracking, single-session revocation, sign-out-of-all-devices. |
 | `b7e3f1c9d2a8` | Invite token hashing: replaces plaintext `invite_token` with `invite_token_hash` (SHA-256), adds `revoked_at`, revokes existing pending plaintext invites. |
+| `d4a9e2c7f1b5` | Audit log hash version: adds `hash_version` column to `audit_logs` (default 1) for keyed HMAC-SHA256 audit chain support. |
 
 The incremental revisions are reversible. Downgrading `9a1f0b6c4d21` drops the
 normalized/action tables (execution and evaluation history cannot be reconstructed)

@@ -69,6 +69,11 @@ class AuditLog(Base):
         index=True,
         nullable=False,
     )
+    hash_version: Mapped[int] = mapped_column(
+        Integer,
+        default=1,
+        nullable=False,
+    )
     timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utc_now,

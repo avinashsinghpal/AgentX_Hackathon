@@ -1,13 +1,15 @@
 import csv
+from datetime import UTC, datetime
 import hashlib
+import hmac
 import io
 import json
-from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.audit import GLOBAL_CHAIN_KEY, AuditChainState, AuditLog
 
 GENESIS_HASH = "0000000000000000000000000000000000000000000000000000000000000000"
@@ -31,13 +33,19 @@ def compute_audit_hash(
     actor_role: str,
     action: str,
     payload: dict[str, Any],
+    hash_version: int = 2,
+    hmac_key: str | None = None,
 ) -> str:
     canonical_payload = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
     content = (
         f"{prev_hash}|{timestamp_iso}|{seller_id or ''}|{case_id or ''}|"
         f"{actor_id or ''}|{actor_role}|{action}|{canonical_payload}"
     )
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+    if hash_version == 1:
+        return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+    key_str = hmac_key or settings.AUDIT_HMAC_KEY or ""
+    return hmac.new(key_str.encode("utf-8"), content.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def chain_key_for(seller_id: str | None) -> str:
@@ -147,6 +155,8 @@ class AuditLogService:
             actor_role=actor_role,
             action=action,
             payload=payload,
+            hash_version=2,
+            hmac_key=settings.AUDIT_HMAC_KEY,
         )
 
         audit_entry = AuditLog(
@@ -160,6 +170,7 @@ class AuditLogService:
             payload=payload,
             prev_hash=prev_hash,
             current_hash=current_hash,
+            hash_version=2,
             timestamp=ts,
         )
         db.add(audit_entry)
@@ -203,6 +214,7 @@ class AuditLogService:
                     f"prev_hash {rec.prev_hash} != expected {expected_prev_hash}",
                 )
 
+            rec_version = getattr(rec, "hash_version", 1) or 1
             recomputed_hash = compute_audit_hash(
                 prev_hash=rec.prev_hash,
                 timestamp_iso=format_canonical_iso(rec.timestamp),
@@ -212,6 +224,8 @@ class AuditLogService:
                 actor_role=rec.actor_role,
                 action=rec.action,
                 payload=rec.payload,
+                hash_version=rec_version,
+                hmac_key=settings.AUDIT_HMAC_KEY,
             )
 
             if rec.current_hash != recomputed_hash:

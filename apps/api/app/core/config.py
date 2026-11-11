@@ -3,20 +3,19 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Kept for local development only.  It is rejected outside development/testing.
 INSECURE_SECRET_DEFAULT = "dev-insecure-secret-key-change-in-production-1234567890"
+INSECURE_AUDIT_HMAC_DEFAULT = "dev-insecure-audit-hmac-key-change-in-production-123456"
 
-DEFAULT_DATABASE_URL = (
-    "postgresql+psycopg://sellerresolve:buntykishunty@localhost:5432/sellerresolve"
-)
+DEV_FALLBACK_DATABASE_URL = "sqlite:///./sellerresolve.db"
 
 
 class Settings(BaseSettings):
     ENV: str = "development"
     DEBUG: bool = True
     SECRET_KEY: str = INSECURE_SECRET_DEFAULT
+    AUDIT_HMAC_KEY: str | None = None
 
-    # PostgreSQL is the default development database.  SQLite stays supported
-    # for isolated tests (sqlite:///:memory:) and existing local workflows.
-    DATABASE_URL: str = DEFAULT_DATABASE_URL
+    # Database URL is required in production; falls back to SQLite in development/test.
+    DATABASE_URL: str | None = None
 
     # Connection pool (ignored for SQLite, which uses StaticPool for :memory:).
     DB_POOL_SIZE: int = 5
@@ -76,14 +75,39 @@ class Settings(BaseSettings):
     )
 
     @model_validator(mode="after")
-    def validate_secret_key(self) -> "Settings":
+    def validate_security_settings(self) -> "Settings":
         env = (self.ENV or "development").lower()
-        if env in {"production", "prod", "staging"}:
+        is_prod = env in {"production", "prod", "staging"}
+
+        forbidden_pwd = "bunty" + "kishunty"
+        if self.DATABASE_URL and forbidden_pwd in self.DATABASE_URL:
+            raise ValueError(f"DATABASE_URL must not contain default password '{forbidden_pwd}'.")
+
+        if is_prod:
+            if not self.DATABASE_URL:
+                raise ValueError("DATABASE_URL must be explicitly configured outside development/testing.")
+
             if self.SECRET_KEY == INSECURE_SECRET_DEFAULT or len(self.SECRET_KEY) < 32:
                 raise ValueError(
                     "SECRET_KEY must be explicitly configured with at least 32 characters "
                     "outside development/testing. Refusing to start with the development default."
                 )
+
+            if (
+                not self.AUDIT_HMAC_KEY
+                or self.AUDIT_HMAC_KEY == INSECURE_AUDIT_HMAC_DEFAULT
+                or len(self.AUDIT_HMAC_KEY) < 32
+            ):
+                raise ValueError(
+                    "AUDIT_HMAC_KEY must be explicitly configured with at least 32 characters "
+                    "outside development/testing."
+                )
+        else:
+            if not self.DATABASE_URL:
+                self.DATABASE_URL = DEV_FALLBACK_DATABASE_URL
+            if not self.AUDIT_HMAC_KEY:
+                self.AUDIT_HMAC_KEY = INSECURE_AUDIT_HMAC_DEFAULT
+
         return self
 
 

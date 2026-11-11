@@ -15,7 +15,7 @@ Answering a customer query is not the same as resolving it. Standard customer su
 2. **Decides:** Applies the seller's deterministic policies (return windows, financial ceilings, photo requirements) through deterministic Python code guards. The LLM never decides policy or financial amounts.
 3. **Acts:** Generates prepaid return labels, executes refunds, or escalates high-risk claims to the merchant.
 4. **Verifies:** Re-checks courier APIs and payment gateway webhooks to verify operational outcome.
-5. **Audits:** Records every turn, tool invocation, and state diff into an immutable, SHA-256 chained audit trail with mathematical tamper detection.
+5. **Audits:** Records every turn, tool invocation, and state diff into a tamper-evident, HMAC-SHA256 chained audit trail with mathematical tamper detection.
 6. **Monitors:** Scans in-transit shipments in the background to proactively grant compensation for transit delays before customers complain.
 
 ---
