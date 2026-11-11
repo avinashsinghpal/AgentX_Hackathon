@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ShieldCheck,
   ExternalLink,
+  Ban,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
@@ -21,12 +22,11 @@ import { apiFetch } from "@/lib/api-client";
 
 interface InviteItem {
   id: string;
-  customer_email: string;
-  invite_token: string;
-  status: "pending" | "accepted" | "expired";
+  status: "pending" | "accepted" | "expired" | "revoked";
   expires_at: string;
   created_at: string;
   accepted_at: string | null;
+  revoked_at?: string | null;
 }
 
 interface OrderItem {
@@ -119,6 +119,22 @@ export default function SellerCustomersPage() {
     setCopiedToken(token);
     toast.success("Invite link copied to clipboard");
     setTimeout(() => setCopiedToken(null), 2500);
+  };
+
+  const handleRevokeInvite = async (id: string) => {
+    try {
+      const res = await apiFetch(`/api/v1/seller/customers/invites/${id}/revoke`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        toast.success("Invitation revoked successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to revoke invitation");
+      }
+    } catch {
+      toast.error("Network error revoking invitation");
+    }
   };
 
   const handleSeedDemoOrders = async () => {
@@ -241,8 +257,7 @@ export default function SellerCustomersPage() {
                 <table className="w-full text-left text-xs font-mono">
                   <thead className="bg-foreground/[0.02] border-b border-border text-muted-foreground uppercase text-[10px] tracking-wider">
                     <tr>
-                      <th className="p-3.5">Customer Email</th>
-                      <th className="p-3.5">Token</th>
+                      <th className="p-3.5">Invite ID</th>
                       <th className="p-3.5">Status</th>
                       <th className="p-3.5">Expires</th>
                       <th className="p-3.5 text-right">Action</th>
@@ -251,15 +266,19 @@ export default function SellerCustomersPage() {
                   <tbody className="divide-y divide-border">
                     {invites.map((inv) => (
                       <tr key={inv.id} className="hover:bg-foreground/[0.02] transition-colors">
-                        <td className="p-3.5 font-medium text-foreground">{inv.customer_email}</td>
-                        <td className="p-3.5 text-muted-foreground font-mono">
-                          {inv.invite_token ? inv.invite_token.slice(0, 8) + "..." : "-"}
+                        <td className="p-3.5 font-medium text-foreground font-mono">
+                          {inv.id.slice(0, 8)}...
                         </td>
                         <td className="p-3.5">
                           {inv.status === "accepted" ? (
                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
                               <span className="w-1 h-1 rounded-full bg-emerald-400" />
                               <span>Accepted</span>
+                            </span>
+                          ) : inv.status === "revoked" ? (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] border border-rose-500/30 bg-rose-500/10 text-rose-300">
+                              <span className="w-1 h-1 rounded-full bg-rose-400" />
+                              <span>Revoked</span>
                             </span>
                           ) : inv.status === "expired" ? (
                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] border border-border text-muted-foreground">
@@ -276,23 +295,16 @@ export default function SellerCustomersPage() {
                           {new Date(inv.expires_at).toLocaleDateString()}
                         </td>
                         <td className="p-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => copyInviteLink(inv.invite_token)}
-                            className="h-7 px-3 rounded-full border border-border text-muted-foreground text-[11px] font-mono hover:text-foreground transition-colors inline-flex items-center gap-1.5"
-                          >
-                            {copiedToken === inv.invite_token ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-400" />
-                                <span className="text-emerald-400">Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3" />
-                                <span>Copy Link</span>
-                              </>
-                            )}
-                          </button>
+                          {inv.status === "pending" && (
+                            <button
+                              type="button"
+                              onClick={() => handleRevokeInvite(inv.id)}
+                              className="h-7 px-3 rounded-full border border-rose-500/30 text-rose-400 text-[11px] font-mono hover:bg-rose-500/10 transition-colors inline-flex items-center gap-1.5"
+                            >
+                              <Ban className="w-3 h-3" />
+                              <span>Revoke</span>
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}

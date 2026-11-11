@@ -265,8 +265,8 @@ class SellerCustomerLink(Base):
         index=True,
         nullable=True,
     )
-    invite_token: Mapped[str | None] = mapped_column(
-        String(128),
+    invite_token_hash: Mapped[str | None] = mapped_column(
+        String(64),
         unique=True,
         index=True,
         nullable=True,
@@ -276,7 +276,7 @@ class SellerCustomerLink(Base):
         default="pending",
         nullable=False,
         index=True,
-    )  # "pending" | "accepted" | "expired"
+    )  # "pending" | "accepted" | "expired" | "revoked"
     expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
@@ -284,6 +284,11 @@ class SellerCustomerLink(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
     )
 
     seller: Mapped["Seller"] = relationship("Seller", back_populates="customer_links")

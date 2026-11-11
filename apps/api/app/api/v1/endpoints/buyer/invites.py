@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+import hashlib
 
 from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import or_, update
@@ -28,9 +29,10 @@ def get_invite_details(
     token: str,
     db: DbSession,
 ) -> InviteInfoResponse:
+    token_hash = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
     link = (
         db.query(SellerCustomerLink)
-        .filter(SellerCustomerLink.invite_token == token.strip())
+        .filter(SellerCustomerLink.invite_token_hash == token_hash)
         .first()
     )
 
@@ -103,9 +105,10 @@ def accept_invite(
     buyer: CurrentBuyer,
     db: DbSession,
 ) -> InviteAcceptResponse:
+    token_hash = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
     link = (
         db.query(SellerCustomerLink)
-        .filter(SellerCustomerLink.invite_token == token.strip())
+        .filter(SellerCustomerLink.invite_token_hash == token_hash)
         .first()
     )
 

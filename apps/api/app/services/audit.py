@@ -44,6 +44,33 @@ def chain_key_for(seller_id: str | None) -> str:
     return seller_id or GLOBAL_CHAIN_KEY
 
 
+SENSITIVE_AUDIT_KEYS = {
+    "password", "secret", "token", "invite_token", "token_hash",
+    "token_prefix", "preimage", "access_token", "refresh_token",
+    "authorization", "cookie", "sr_session", "sr_csrf",
+}
+
+
+def sanitize_audit_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Sanitize audit payload so secrets, tokens, and passwords are never logged."""
+    cleaned = {}
+    for k, v in payload.items():
+        lower_k = k.lower()
+        if (
+            lower_k in SENSITIVE_AUDIT_KEYS
+            or "password" in lower_k
+            or "secret" in lower_k
+            or "token" in lower_k
+            or "cookie" in lower_k
+        ):
+            continue
+        if isinstance(v, dict):
+            cleaned[k] = sanitize_audit_payload(v)
+        else:
+            cleaned[k] = v
+    return cleaned
+
+
 class AuditLogService:
     @staticmethod
     def _get_or_create_chain_state(
@@ -102,7 +129,7 @@ class AuditLogService:
         ``commit=False`` lets a caller record the audit entry inside the same
         transaction as the state transition it records.
         """
-        payload = payload or {}
+        payload = sanitize_audit_payload(payload or {})
         ts = timestamp or datetime.now(UTC)
         ts_iso = format_canonical_iso(ts)
         chain_key = chain_key_for(seller_id)

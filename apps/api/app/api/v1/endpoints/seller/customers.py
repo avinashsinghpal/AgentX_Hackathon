@@ -1,8 +1,9 @@
-import secrets
 from datetime import UTC, datetime, timedelta
+import hashlib
+import secrets
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentSeller, DbSession
 from app.models.seller import SellerCustomerLink
@@ -42,12 +43,11 @@ def list_invites(
         results.append(
             {
                 "id": inv.id,
-                "invite_token": inv.invite_token,
-                "invite_url": f"/invite/{inv.invite_token}" if inv.invite_token else None,
                 "status": current_status,
                 "created_at": inv.created_at.isoformat(),
                 "expires_at": inv.expires_at.isoformat() if inv.expires_at else None,
                 "accepted_at": inv.accepted_at.isoformat() if inv.accepted_at else None,
+                "revoked_at": inv.revoked_at.isoformat() if getattr(inv, "revoked_at", None) else None,
             }
         )
     return results
@@ -58,13 +58,14 @@ def create_invite(
     seller: CurrentSeller,
     db: DbSession,
 ) -> dict[str, Any]:
-    token = secrets.token_urlsafe(24)
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     now = datetime.now(UTC)
     expires_at = now + timedelta(days=7)
 
     invite = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token=token,
+        invite_token_hash=token_hash,
         invite_status="pending",
         expires_at=expires_at,
     )
@@ -78,13 +79,58 @@ def create_invite(
         actor_role="seller",
         actor_id=seller.user_id,
         seller_id=seller.id,
-        payload={"token_prefix": token[:6], "expires_at": expires_at.isoformat()},
+        payload={"invite_id": invite.id, "expires_at": expires_at.isoformat()},
     )
 
+    # Plaintext token is returned ONLY ONCE in the response to be shared with the customer
     return {
         "id": invite.id,
         "invite_token": token,
         "invite_url": f"/invite/{token}",
         "expires_at": expires_at.isoformat(),
         "status": invite.invite_status,
+    }
+
+
+@router.post("/invites/{id}/revoke")
+def revoke_invite(
+    id: str,
+    seller: CurrentSeller,
+    db: DbSession,
+) -> dict[str, Any]:
+    invite = (
+        db.query(SellerCustomerLink)
+        .filter(
+            SellerCustomerLink.id == id,
+            SellerCustomerLink.seller_id == seller.id,
+        )
+        .first()
+    )
+    if not invite:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation not found.",
+        )
+
+    if invite.invite_status != "revoked":
+        now = datetime.now(UTC)
+        invite.invite_status = "revoked"
+        invite.revoked_at = now
+        db.commit()
+
+        AuditLogService.log_action(
+            db=db,
+            action="customer.invite_revoked",
+            actor_role="seller",
+            actor_id=seller.user_id,
+            seller_id=seller.id,
+            payload={"invite_id": invite.id},
+        )
+
+    return {
+        "success": True,
+        "id": invite.id,
+        "status": "revoked",
+        "revoked_at": invite.revoked_at.isoformat() if invite.revoked_at else None,
+        "message": "Invitation has been revoked successfully.",
     }

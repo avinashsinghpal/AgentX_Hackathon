@@ -19,7 +19,7 @@ def _script_directory() -> ScriptDirectory:
 def test_migration_graph_has_a_single_head() -> None:
     script = _script_directory()
     heads = script.get_heads()
-    assert heads == ["f5a8b2c1d9e4"], heads
+    assert heads == ["b7e3f1c9d2a8"], heads
 
 
 def test_applied_revisions_are_never_rewritten() -> None:
@@ -33,6 +33,7 @@ def test_applied_revisions_are_never_rewritten() -> None:
     assert revisions["c4b7e2d9a1f3"].down_revision == "9a1f0b6c4d21"
     assert revisions["e2a1b5c8f304"].down_revision == "c4b7e2d9a1f3"
     assert revisions["f5a8b2c1d9e4"].down_revision == "e2a1b5c8f304"
+    assert revisions["b7e3f1c9d2a8"].down_revision == "f5a8b2c1d9e4"
 
 
 def test_every_revision_has_a_downgrade() -> None:

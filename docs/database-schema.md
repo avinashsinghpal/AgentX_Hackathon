@@ -55,6 +55,16 @@ erDiagram
         string user_agent "nullable"
         string ip "nullable"
     }
+    seller_customer_links {
+        string id PK
+        string seller_id FK
+        string buyer_id FK
+        string invite_token_hash "SHA-256 unique, indexed"
+        string invite_status "pending | accepted | expired | revoked"
+        datetime expires_at
+        datetime accepted_at
+        datetime revoked_at
+    }
     order_items {
         string id PK
         string order_id FK
@@ -225,6 +235,7 @@ buyer links them.
 | `c4b7e2d9a1f3` | Policy publication metadata: `currency`, `content_sha256`, `source`, `published_by_user_id`; backfills checksums and currency for existing versions. |
 | `e2a1b5c8f304` | Order customer ownership: adds `customer_email` column and index to `orders`, backfills from buyer account emails. |
 | `f5a8b2c1d9e4` | Server-side sessions table: `token_hash` indexing, idle timeout tracking, single-session revocation, sign-out-of-all-devices. |
+| `b7e3f1c9d2a8` | Invite token hashing: replaces plaintext `invite_token` with `invite_token_hash` (SHA-256), adds `revoked_at`, revokes existing pending plaintext invites. |
 
 The incremental revisions are reversible. Downgrading `9a1f0b6c4d21` drops the
 normalized/action tables (execution and evaluation history cannot be reconstructed)

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+import hashlib
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -83,7 +84,7 @@ def test_invite_token_validation_and_expiration(client: TestClient, db: Session)
     active_token = "valid-test-token-12345"
     link_valid = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token=active_token,
+        invite_token_hash=hashlib.sha256(active_token.encode("utf-8")).hexdigest(),
         invite_status="pending",
         expires_at=datetime.now(UTC) + timedelta(days=7),
     )
@@ -93,7 +94,7 @@ def test_invite_token_validation_and_expiration(client: TestClient, db: Session)
     expired_token = "expired-token-99999"
     link_expired = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token=expired_token,
+        invite_token_hash=hashlib.sha256(expired_token.encode("utf-8")).hexdigest(),
         invite_status="pending",
         expires_at=datetime.now(UTC) - timedelta(days=1),
     )
@@ -172,7 +173,7 @@ def test_buyer_accepts_invite_and_links_orders(client: TestClient, db: Session):
     token = "token-for-aarav-123"
     link = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token=token,
+        invite_token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
         invite_status="pending",
         expires_at=datetime.now(UTC) + timedelta(days=7),
     )

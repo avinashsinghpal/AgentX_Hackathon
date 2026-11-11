@@ -6,6 +6,7 @@ and rejects expired, revoked, or already-claimed invites.
 """
 
 from datetime import UTC, datetime, timedelta
+import hashlib
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -70,7 +71,7 @@ def test_invite_acceptance_never_hands_over_unowned_orders(
     invite_token = "inv-isolation-test-token-123"
     link = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token=invite_token,
+        invite_token_hash=hashlib.sha256(invite_token.encode("utf-8")).hexdigest(),
         invite_status="pending",
         expires_at=datetime.now(UTC) + timedelta(days=7),
     )
@@ -134,7 +135,7 @@ def test_invite_acceptance_single_use_and_reaccept_idempotence(
     invite_token = "inv-atom-test-token-456"
     link = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token=invite_token,
+        invite_token_hash=hashlib.sha256(invite_token.encode("utf-8")).hexdigest(),
         invite_status="pending",
         expires_at=datetime.now(UTC) + timedelta(days=7),
     )
@@ -188,7 +189,7 @@ def test_invite_acceptance_expired_and_revoked(
     # Expired invite
     link_exp = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token="inv-expired-999",
+        invite_token_hash=hashlib.sha256(b"inv-expired-999").hexdigest(),
         invite_status="pending",
         expires_at=datetime.now(UTC) - timedelta(hours=1),
     )
@@ -197,9 +198,10 @@ def test_invite_acceptance_expired_and_revoked(
     # Revoked invite
     link_rev = SellerCustomerLink(
         seller_id=seller.id,
-        invite_token="inv-revoked-999",
+        invite_token_hash=hashlib.sha256(b"inv-revoked-999").hexdigest(),
         invite_status="revoked",
         expires_at=datetime.now(UTC) + timedelta(days=7),
+        revoked_at=datetime.now(UTC),
     )
     db.add(link_rev)
     db.commit()
