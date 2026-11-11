@@ -42,9 +42,8 @@ class Settings(BaseSettings):
     SEED_DEMO: bool = False
 
     GEMINI_API_KEY: str | None = None
-    ANTHROPIC_API_KEY: str | None = None
     LLM_PROVIDER: str = "fake"
-    LLM_MODEL: str = "claude-3-5-sonnet-20241022"
+    LLM_MODEL: str = "gemini-2.5-flash"
 
     SMTP_HOST: str | None = None
     SMTP_PORT: int | None = None
@@ -83,6 +82,11 @@ class Settings(BaseSettings):
         forbidden_pwd = "bunty" + "kishunty"
         if self.DATABASE_URL and forbidden_pwd in self.DATABASE_URL:
             raise ValueError(f"DATABASE_URL must not contain default password '{forbidden_pwd}'.")
+
+        provider = (self.LLM_PROVIDER or "fake").strip().lower()
+        if provider not in {"gemini", "fake"}:
+            raise ValueError("LLM_PROVIDER must be 'gemini' or 'fake'.")
+        self.LLM_PROVIDER = provider
 
         if is_prod:
             if not self.DATABASE_URL:

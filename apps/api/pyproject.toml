@@ -21,7 +21,6 @@ dependencies = [
     "apscheduler>=3.10.4",
     "argon2-cffi>=23.1.0",
     "slowapi>=0.1.9",
-    "anthropic>=0.40.0",
     "python-multipart>=0.0.18",
     "email-validator>=2.2.0",
 ]

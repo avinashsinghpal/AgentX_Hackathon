@@ -45,7 +45,7 @@ flowchart TD
             InvestigateTools["Investigation Tools (Order & Shipment Lookup)"]
             PolicyEngine["Deterministic Policy Engine (Pydantic V2 AST)"]
             ActionGuard["Action Guard & Execution Verification"]
-            LLMClient["LLM Explanation Layer (Gemini / Anthropic / FakeClient)"]
+            LLMClient["LLM Explanation Layer (Google Gemini / FakeClient)"]
         end
 
         subgraph BackgroundServices ["Background Support Services"]

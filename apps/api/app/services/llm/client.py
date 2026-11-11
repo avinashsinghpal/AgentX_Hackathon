@@ -138,7 +138,7 @@ class FakeLLMClient(LLMClient):
 
 
 class GeminiLLMClient(LLMClient):
-    """Live LLM client using Gemini 2.5 Flash via REST API."""
+    """Live LLM client using Google Gemini via REST API."""
 
     def __init__(self, api_key: str, model: str = "gemini-2.5-flash"):
         self.api_key = api_key
@@ -160,7 +160,11 @@ class GeminiLLMClient(LLMClient):
                 role = "user" if m.role == "user" else "model"
                 contents.append({"role": role, "parts": [{"text": m.content}]})
 
-        url = f"{self.base_url}/models/{self.model}:generateContent?key={self.api_key}"
+        url = f"{self.base_url}/models/{self.model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key,
+        }
         payload = {
             "system_instruction": {"parts": [{"text": system_instruction}]},
             "contents": contents,
@@ -172,7 +176,7 @@ class GeminiLLMClient(LLMClient):
 
         try:
             async with httpx.AsyncClient(timeout=30.0) as client:
-                res = await client.post(url, json=payload)
+                res = await client.post(url, json=payload, headers=headers)
                 if res.status_code != 200:
                     logger.error("Gemini API error: %s", res.text)
                     fallback = FakeLLMClient()
@@ -200,9 +204,10 @@ class GeminiLLMClient(LLMClient):
 def get_llm_client() -> LLMClient:
     """Returns the appropriate LLMClient based on environment configuration."""
     api_key = getattr(settings, "GEMINI_API_KEY", None)
-    provider = getattr(settings, "LLM_PROVIDER", "fake")
+    provider = (getattr(settings, "LLM_PROVIDER", "fake") or "fake").strip().lower()
+    model = (getattr(settings, "LLM_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash").strip()
 
     if provider == "gemini" and api_key and api_key.strip():
-        return GeminiLLMClient(api_key=api_key.strip())
+        return GeminiLLMClient(api_key=api_key.strip(), model=model)
 
     return FakeLLMClient()
