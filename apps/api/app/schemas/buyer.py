@@ -61,8 +61,8 @@ class BuyerOrderSummary(BaseModel):
 
 
 class OrderLinkRequest(BaseModel):
-    order_number: str
-    seller_id: str | None = None
+    order_number: str = Field(min_length=1)
+    seller_id: str = Field(min_length=1)
 
 
 class CaseCreateRequest(BaseModel):

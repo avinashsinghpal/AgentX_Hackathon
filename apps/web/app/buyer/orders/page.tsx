@@ -16,7 +16,19 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
+
+interface SellerDirectoryItem {
+  id: string;
+  store_name: string;
+}
 
 interface OrderSummary {
   id: string;
@@ -44,6 +56,23 @@ export default function BuyerOrdersPage() {
   const [linkingOrder, setLinkingOrder] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [orderNumberToLink, setOrderNumberToLink] = useState("");
+  const [sellers, setSellers] = useState<SellerDirectoryItem[]>([]);
+  const [selectedSellerId, setSelectedSellerId] = useState("");
+
+  const fetchSellers = async () => {
+    try {
+      const res = await fetch("/api/v1/sellers/directory");
+      if (res.ok) {
+        const data = await res.json();
+        setSellers(data);
+        if (data.length > 0 && !selectedSellerId) {
+          setSelectedSellerId(data[0].id);
+        }
+      }
+    } catch {
+      // Fallback silently if public directory cannot be fetched
+    }
+  };
 
   const fetchOrders = async () => {
     try {
@@ -64,18 +93,25 @@ export default function BuyerOrdersPage() {
 
   useEffect(() => {
     fetchOrders();
+    fetchSellers();
   }, []);
 
   const handleLinkOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!orderNumberToLink.trim()) return;
+    if (!orderNumberToLink.trim() || !selectedSellerId) {
+      toast.error("Please enter an order number and select a merchant");
+      return;
+    }
 
     try {
       setLinkingOrder(true);
       const res = await fetch("/api/v1/buyer/orders/link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ order_number: orderNumberToLink.trim() }),
+        body: JSON.stringify({
+          order_number: orderNumberToLink.trim(),
+          seller_id: selectedSellerId,
+        }),
       });
 
       if (res.ok) {
@@ -85,7 +121,11 @@ export default function BuyerOrdersPage() {
         fetchOrders();
       } else {
         const err = await res.json();
-        toast.error(err.error?.message || "Failed to link order");
+        toast.error(
+          err.error?.message ||
+            err.detail ||
+            "We could not verify this order. Check the order number and the email address on the order."
+        );
       }
     } catch {
       toast.error("Network error while linking order");
@@ -299,6 +339,24 @@ export default function BuyerOrdersPage() {
             </div>
 
             <form onSubmit={handleLinkOrder} className="space-y-4">
+              <div>
+                <label className="text-xs font-mono uppercase text-muted-foreground block mb-1.5">
+                  Merchant
+                </label>
+                <Select value={selectedSellerId} onValueChange={setSelectedSellerId}>
+                  <SelectTrigger className="w-full h-10 px-3 bg-background border border-border rounded-md text-xs font-mono text-foreground focus:outline-none focus:border-foreground/50">
+                    <SelectValue placeholder="Select merchant" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-card border border-border text-foreground">
+                    {sellers.map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs font-mono">
+                        {s.store_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div>
                 <label className="text-xs font-mono uppercase text-muted-foreground block mb-1.5">
                   Order Number

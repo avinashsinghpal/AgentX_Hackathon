@@ -48,6 +48,11 @@ class Order(Base):
         index=True,
         nullable=False,
     )
+    customer_email: Mapped[str | None] = mapped_column(
+        String(255),
+        index=True,
+        nullable=True,
+    )
     order_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

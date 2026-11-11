@@ -238,7 +238,18 @@ Validate and accept merchant store invites.
 List orders belonging to the authenticated buyer across connected sellers.
 
 ### `POST /buyer/orders/link`
-Manually link an unassociated order to the buyer profile via order number and billing phone/email.
+Manually link an unassociated order to the authenticated buyer profile.
+- **Request Body:**
+  ```json
+  {
+    "order_number": "ORD-1001",
+    "seller_id": "seller-uuid"
+  }
+  ```
+- **Requirements:**
+  - `seller_id` is mandatory.
+  - The order must exist under the specified seller and possess a `customer_email` matching the authenticated buyer's account email.
+  - All verification failures return a uniform 404 response to prevent account or order enumeration.
 
 ### `POST /buyer/cases`
 File a new complaint or claim against an order.

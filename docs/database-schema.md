@@ -38,6 +38,7 @@ erDiagram
         string seller_id FK
         string buyer_id FK
         string order_number
+        string customer_email "nullable, lower-case, indexed"
         int total_amount "minor units"
         string currency
         json items "legacy snapshot"

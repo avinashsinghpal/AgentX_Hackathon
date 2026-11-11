@@ -208,6 +208,7 @@ def seed_demo_orders(
         ord_obj = Order(
             seller_id=seller.id,
             order_number=sc.order_number,
+            customer_email="priya@example.com",
             order_date=sc.order_date,
             currency="INR",
             total_amount=sc.total_amount,

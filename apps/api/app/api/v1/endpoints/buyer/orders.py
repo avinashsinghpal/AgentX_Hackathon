@@ -8,6 +8,7 @@ from app.models.order import Order
 from app.models.seller import Seller, SellerCustomerLink
 from app.models.shipment import Shipment
 from app.schemas.buyer import BuyerOrderSummary, OrderLinkRequest
+from app.services.audit import AuditLogService
 from app.services.orders import order_items_payload
 
 router = APIRouter(prefix="/orders", tags=["Buyer Orders"])
@@ -68,21 +69,52 @@ def link_order(
     buyer: CurrentBuyer,
     db: DbSession,
 ) -> BuyerOrderSummary:
-    query = db.query(Order).filter(Order.order_number == data.order_number.strip())
-    if data.seller_id:
-        query = query.filter(Order.seller_id == data.seller_id)
+    generic_error = (
+        "We could not verify this order. Check the order number and the email address on the order."
+    )
 
-    order = query.first()
+    buyer_user = buyer.user
+    buyer_email = (buyer_user.email.strip().lower()) if (buyer_user and buyer_user.email) else ""
+
+    seller_id = data.seller_id.strip()
+    order_number = data.order_number.strip()
+
+    order = (
+        db.query(Order)
+        .filter(
+            Order.order_number == order_number,
+            Order.seller_id == seller_id,
+        )
+        .first()
+    )
+
+    is_valid = True
     if not order:
+        is_valid = False
+    elif not order.customer_email:
+        # Orders with no customer_email cannot be self-linked; seller must assign them
+        is_valid = False
+    elif order.customer_email.strip().lower() != buyer_email:
+        is_valid = False
+    elif order.buyer_id is not None and order.buyer_id != buyer.id:
+        is_valid = False
+
+    if not is_valid:
+        AuditLogService.log_action(
+            db=db,
+            action="order.link_failed",
+            actor_role="buyer",
+            actor_id=buyer.user_id,
+            seller_id=seller_id,
+            payload={
+                "buyer_id": buyer.id,
+                "seller_id": seller_id,
+            },
+        )
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Order number '{data.order_number}' not found.",
-        )
-
-    if order.buyer_id and order.buyer_id != buyer.id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This order is already claimed by another customer account.",
+            detail=generic_error,
         )
 
     order.buyer_id = buyer.id

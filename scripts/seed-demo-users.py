@@ -224,6 +224,7 @@ def seed_demo_accounts() -> None:
                 order = Order(
                     seller_id=seller.id,
                     buyer_id=buyer.id,
+                    customer_email="buyer@example.com",
                     order_number=od["number"],
                     order_date=now - timedelta(days=od["days_ago"]),
                     currency="USD",
