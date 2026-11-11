@@ -138,13 +138,13 @@ export default function PrivacyPage() {
                 5. AI Model &amp; Sub-processor Disclosures
               </h2>
               <p className="mb-3">
-                To facilitate natural language conversations, complaint narratives may be processed using enterprise large language model (LLM) APIs, such as Anthropic Claude.
+                To facilitate natural language conversations, complaint narratives and grounded resolution explanations may be processed using enterprise large language model (LLM) APIs, specifically the Google Gemini API.
               </p>
               <p className="mb-3">
                 We enforce the following strict guarantees:
               </p>
               <ul className="list-disc pl-5 space-y-2 mb-3">
-                <li><strong className="text-foreground">Zero Model Training:</strong> Customer data is processed solely in real-time inference and is never used to train or fine-tune public foundation models.</li>
+                <li><strong className="text-foreground">Zero Model Training:</strong> Customer data is processed solely for real-time inference and explanation drafting and is never retained for training or fine-tuning foundation models.</li>
                 <li><strong className="text-foreground">Deterministic Guardrails:</strong> The language model never determines customer eligibility, refund amounts, or access boundaries. Eligibility is computed entirely by deterministic server code.</li>
                 <li><strong className="text-foreground">Identity Scoping:</strong> Only data belonging to the authenticated customer and the specific linked order is provided in agent context.</li>
               </ul>
@@ -158,7 +158,7 @@ export default function PrivacyPage() {
                 Case interaction histories, investigation traces, and resolution outcomes are retained for the period necessary to complete the resolution and fulfill statutory accounting, taxation, and limitation periods under Indian law.
               </p>
               <p>
-                Every resolution step is preserved in a tamper-evident, SHA-256 hash-chained audit record to ensure mathematical verifiability in the event of customer or merchant appeals.
+                Every resolution step is preserved in a tamper-evident, HMAC-SHA256 hash-chained audit record to ensure mathematical verifiability in the event of customer or merchant appeals.
               </p>
             </section>
 
@@ -167,7 +167,7 @@ export default function PrivacyPage() {
                 7. Technical &amp; Organizational Safeguards
               </h2>
               <p className="mb-3">
-                We implement robust security practices under Section 8(5) of the DPDP Act 2023, including TLS 1.3 encryption in transit, AES-256 encryption at rest, argon2-cffi password hashing, rate limiting, and server-side tenant isolation.
+                We implement application security practices under Section 8(5) of the DPDP Act 2023, including Argon2id password hashing, server-side session management, HMAC-bound CSRF protection, request rate limiting, and strict server-side tenant isolation.
               </p>
             </section>
 

@@ -31,32 +31,32 @@ export interface LegalConfig {
 }
 
 export const legalConfig: LegalConfig = {
-  companyLegalName: "SellerResolve Technologies Private Limited",
-  companyName: "SellerResolve Technologies",
+  companyLegalName: "[REQUIRED: Registered Legal Entity Name]",
+  companyName: "[REQUIRED: Operating Company Name]",
   brandName: "SellerResolve",
-  registeredAddress: "Indiranagar, Bengaluru, Karnataka 560038, India",
-  jurisdiction: "Bengaluru, Karnataka, India",
-  jurisdictionCity: "Bengaluru",
-  jurisdictionState: "Karnataka",
+  registeredAddress: "[REQUIRED: Corporate Registered Office Address]",
+  jurisdiction: "[REQUIRED: City, State, Country]",
+  jurisdictionCity: "[REQUIRED: Jurisdiction City]",
+  jurisdictionState: "[REQUIRED: Jurisdiction State]",
   jurisdictionCountry: "India",
   governingLaw: "Laws of the Republic of India",
-  disputeResolutionCourts: "Courts of competent jurisdiction in Bengaluru, Karnataka",
-  grievanceOfficerName: "Legal & Data Protection Desk",
-  grievanceOfficerEmail: "grievance@sellerresolve.example",
-  grievanceOfficerPhone: "+91 80 0000 0000",
-  grievanceOfficerAddress: "SellerResolve Operations, Indiranagar, Bengaluru, Karnataka 560038, India",
-  supportEmail: "support@sellerresolve.example",
-  privacyEmail: "privacy@sellerresolve.example",
+  disputeResolutionCourts: "[REQUIRED: Competent Courts for Dispute Resolution]",
+  grievanceOfficerName: "[REQUIRED: Designated Grievance Officer Name]",
+  grievanceOfficerEmail: "[REQUIRED: grievance@yourdomain.com]",
+  grievanceOfficerPhone: "[REQUIRED: +91 XX XXXX XXXX]",
+  grievanceOfficerAddress: "[REQUIRED: Grievance Officer Physical Office Address]",
+  supportEmail: "[REQUIRED: support@yourdomain.com]",
+  privacyEmail: "[REQUIRED: privacy@yourdomain.com]",
   termsVersion: "1.0",
-  termsLastUpdated: "November 6, 2026",
+  termsLastUpdated: "[REQUIRED: Legal Review Date]",
   privacyVersion: "1.0",
-  privacyLastUpdated: "November 6, 2026",
-  effectiveDate: "November 6, 2026",
-  lastUpdated: "November 6, 2026",
-  aiModelProvider: "Anthropic PBC (Claude API)",
+  privacyLastUpdated: "[REQUIRED: Legal Review Date]",
+  effectiveDate: "[REQUIRED: Effective Date]",
+  lastUpdated: "[REQUIRED: Last Updated Date]",
+  aiModelProvider: "Google LLC (Gemini API)",
   dataRetentionDays: 90,
 };
 
 export function isPlaceholder(val: string): boolean {
-  return typeof val === 'string' && val.includes('[PLACEHOLDER');
+  return typeof val === "string" && (val.includes("[REQUIRED:") || val.includes("[PLACEHOLDER"));
 }

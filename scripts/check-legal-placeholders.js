@@ -13,7 +13,7 @@ if (!fs.existsSync(legalConfigFile)) {
 const content = fs.readFileSync(legalConfigFile, 'utf8');
 const isProduction = process.env.NODE_ENV === 'production' || process.env.ENV === 'production' || process.argv.includes('--production');
 
-const placeholderMatches = content.match(/\[PLACEHOLDER[^\]]*\]/g) || [];
+const placeholderMatches = content.match(/\[(REQUIRED|PLACEHOLDER)[^\]]*\]/g) || [];
 
 if (placeholderMatches.length > 0) {
   if (isProduction) {
@@ -22,7 +22,8 @@ if (placeholderMatches.length > 0) {
     console.error('All legal details must be finalized prior to production release.');
     process.exit(1);
   } else {
-    console.log(`[CHECK WARNING] Found ${placeholderMatches.length} legal placeholders (permitted in development mode).`);
+    console.log(`[CHECK WARNING] Found ${placeholderMatches.length} legal placeholder(s) (permitted in development mode; must be filled before production).`);
+    placeholderMatches.forEach((ph) => console.log(`  - ${ph}`));
     process.exit(0);
   }
 } else {
