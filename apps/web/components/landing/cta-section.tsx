@@ -90,12 +90,11 @@ export function CtaSection() {
               </div>
 
               {/* Right decorative visual */}
-              <div className="hidden lg:flex items-center justify-center w-[480px] h-[360px]">
+              <div className="hidden lg:flex items-end justify-center w-[540px] h-[440px] -mr-8">
                 <img
-                  src="/visuals/policy-shield.svg"
-                  alt=""
-                  aria-hidden="true"
-                  className="w-full h-full object-contain"
+                  src="/images/bridge.png"
+                  alt="Connected operations platform"
+                  className="w-full h-full object-contain object-bottom"
                 />
               </div>
             </div>
