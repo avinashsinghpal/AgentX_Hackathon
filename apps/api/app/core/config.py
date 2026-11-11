@@ -53,6 +53,18 @@ class Settings(BaseSettings):
 
     PROACTIVE_MONITOR_INTERVAL_MINUTES: int = 60
 
+    # Rate Limiting
+    RATE_LIMIT_STORAGE_URI: str = "memory://"
+    RATE_LIMIT_DEFAULT: str = "120/minute"
+    RATE_LIMIT_LOGIN_IP: str = "5/minute"
+    RATE_LIMIT_REGISTER_IP: str = "5/hour"
+    RATE_LIMIT_INVITE: str = "20/minute"
+    RATE_LIMIT_ORDER_LINK: str = "5/minute"
+    RATE_LIMIT_CHAT_MESSAGE: str = "20/minute"
+    RATE_LIMIT_FILE_UPLOAD: str = "10/minute"
+
+    FORWARDED_ALLOW_IPS: str = "127.0.0.1,::1"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

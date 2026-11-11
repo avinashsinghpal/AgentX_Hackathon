@@ -1,10 +1,12 @@
 import os
 from typing import Any
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.config import settings
+from app.core.limiter import get_user_or_ip, limiter
 from app.models.case import Case
 from app.models.file_upload import FileUpload
 from app.services.evidence import can_access_case, can_access_file
@@ -14,7 +16,9 @@ router = APIRouter(prefix="/files", tags=["Evidence & Files"])
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
+@limiter.limit(settings.RATE_LIMIT_FILE_UPLOAD, key_func=get_user_or_ip)
 async def upload_file(
+    request: Request,
     db: DbSession,
     current_user: CurrentUser,
     file: UploadFile = File(...),

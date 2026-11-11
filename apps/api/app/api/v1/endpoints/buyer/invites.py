@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import or_, update
 
 from app.api.deps import CurrentBuyer, DbSession
+from app.core.config import settings
+from app.core.limiter import limiter
 from app.models.buyer import Buyer
 from app.models.order import Order
 from app.models.seller import Seller, SellerCustomerLink
@@ -20,7 +22,9 @@ def ensure_utc(dt: datetime) -> datetime:
 
 
 @router.get("/{token}", response_model=InviteInfoResponse)
+@limiter.limit(settings.RATE_LIMIT_INVITE)
 def get_invite_details(
+    request: Request,
     token: str,
     db: DbSession,
 ) -> InviteInfoResponse:
@@ -92,7 +96,9 @@ def get_invite_details(
 
 
 @router.post("/{token}/accept", response_model=InviteAcceptResponse)
+@limiter.limit(settings.RATE_LIMIT_INVITE)
 def accept_invite(
+    request: Request,
     token: str,
     buyer: CurrentBuyer,
     db: DbSession,

@@ -72,3 +72,12 @@ def auth_headers_for_user() -> Any:
         }
 
     return _create_headers
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limit_state() -> Generator[None, None, None]:
+    from app.core.limiter import reset_rate_limits
+
+    reset_rate_limits()
+    yield
+    reset_rate_limits()

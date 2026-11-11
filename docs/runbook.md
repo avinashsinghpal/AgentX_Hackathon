@@ -170,3 +170,22 @@ docker compose build
 docker compose up -d
 ```
 
+---
+
+## 5. Rate Limiting and Reverse Proxy Configuration
+
+SellerResolve enforces rate limits via slowapi (`SlowAPIMiddleware` and route decorators).
+
+### Trusted Proxy Configuration (`FORWARDED_ALLOW_IPS`)
+When the frontend or a reverse proxy forwards requests to the API, the real client IP is delivered in the `X-Forwarded-For` header.
+- **Never set `FORWARDED_ALLOW_IPS=*` in production.** Setting it to `*` allows any untrusted client to spoof client IP headers and bypass IP-based rate limiting.
+- Set `FORWARDED_ALLOW_IPS` to the specific IP addresses or subnets of your trusted load balancers/proxies (e.g. `127.0.0.1,10.0.0.0/8`).
+- In Docker Compose setups, specify the internal gateway or bridge IP of the web proxy container.
+
+### Shared Storage for Multi-Worker Deployments (`RATE_LIMIT_STORAGE_URI`)
+- By default, rate limits are stored in-process memory (`memory://`).
+- When running multiple Uvicorn workers or multi-instance containers, configure a shared Redis backend:
+  ```env
+  RATE_LIMIT_STORAGE_URI=redis://:password@redis-host:6379/1
+  ```
+

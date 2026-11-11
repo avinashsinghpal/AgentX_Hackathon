@@ -45,11 +45,14 @@ def setup_error_handlers(app: FastAPI) -> None:
             exc.detail,
             request_id,
         )
+        headers = dict(exc.headers) if exc.headers else {}
+        code = "RATE_LIMITED" if exc.status_code == 429 else f"HTTP_{exc.status_code}"
         return JSONResponse(
             status_code=exc.status_code,
+            headers=headers,
             content={
                 "error": {
-                    "code": f"HTTP_{exc.status_code}",
+                    "code": code,
                     "message": str(exc.detail),
                     "request_id": request_id,
                 }

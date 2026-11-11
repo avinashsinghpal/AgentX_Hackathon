@@ -1,11 +1,13 @@
 import json
 from collections.abc import AsyncGenerator
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentBuyer, DbSession
+from app.core.config import settings
+from app.core.limiter import get_user_or_ip, limiter
 from app.models.case import Case, CaseMessage
 from app.schemas.buyer import CaseMessageItem
 from app.services.agent.orchestrator import ResolutionOrchestrator
@@ -18,7 +20,9 @@ class ChatMessageRequest(BaseModel):
 
 
 @router.post("/{case_id}/chat", response_model=CaseMessageItem)
+@limiter.limit(settings.RATE_LIMIT_CHAT_MESSAGE, key_func=get_user_or_ip)
 async def send_chat_message(
+    request: Request,
     case_id: str,
     data: ChatMessageRequest,
     buyer: CurrentBuyer,

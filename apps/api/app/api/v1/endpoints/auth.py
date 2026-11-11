@@ -1,9 +1,15 @@
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
+from app.core.limiter import (
+    check_failed_login_limit,
+    clear_failed_logins,
+    limiter,
+    record_failed_login,
+)
 from app.core.security import (
     create_session_token,
     generate_csrf_token,
@@ -57,7 +63,9 @@ def _clear_auth_cookies(response: Response) -> None:
 
 
 @router.post("/register/seller", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit(settings.RATE_LIMIT_REGISTER_IP)
 def register_seller(
+    request: Request,
     data: SellerRegisterRequest,
     db: DbSession,
     response: Response,
@@ -120,7 +128,9 @@ def register_seller(
 
 
 @router.post("/register/buyer", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit(settings.RATE_LIMIT_REGISTER_IP)
 def register_buyer(
+    request: Request,
     data: BuyerRegisterRequest,
     db: DbSession,
     response: Response,
@@ -163,13 +173,17 @@ def register_buyer(
 
 
 @router.post("/login", response_model=AuthResponse)
+@limiter.limit(settings.RATE_LIMIT_LOGIN_IP)
 def login(
+    request: Request,
     data: LoginRequest,
     db: DbSession,
     response: Response,
 ) -> AuthResponse:
+    check_failed_login_limit(data.email)
     user = db.query(User).filter(User.email == data.email.lower().strip()).first()
     if not user or not verify_password(data.password, user.password_hash):
+        record_failed_login(data.email)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -180,6 +194,8 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This account has been disabled.",
         )
+
+    clear_failed_logins(data.email)
 
     session_token, csrf_token = _set_auth_cookies(response, user.id, user.role)
 

@@ -1,9 +1,11 @@
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import or_
 
 from app.api.deps import CurrentBuyer, DbSession
+from app.core.config import settings
+from app.core.limiter import get_user_or_ip, limiter
 from app.models.order import Order
 from app.models.seller import Seller, SellerCustomerLink
 from app.models.shipment import Shipment
@@ -64,7 +66,9 @@ def get_buyer_orders(
 
 
 @router.post("/link", response_model=BuyerOrderSummary)
+@limiter.limit(settings.RATE_LIMIT_ORDER_LINK, key_func=get_user_or_ip)
 def link_order(
+    request: Request,
     data: OrderLinkRequest,
     buyer: CurrentBuyer,
     db: DbSession,

@@ -4,13 +4,13 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
+from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.limiter import limiter, rate_limit_handler
 from app.core.logging import logger, setup_logging
 from app.db.session import engine
 from app.middleware.error_envelope import setup_error_handlers
@@ -34,12 +34,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Shutting down SellerResolve API")
 
 
-limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=["120/minute"],
-    headers_enabled=True,
-)
-
 app = FastAPI(
     title="SellerResolve API",
     version="0.1.0",
@@ -48,13 +42,11 @@ app = FastAPI(
     redoc_url=None,
 )
 
-
-def rate_limit_handler(request: Request, exc: Exception) -> Response:
-    return _rate_limit_exceeded_handler(request, exc)  # type: ignore[arg-type]
-
-
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+
+# SlowAPI rate limiting middleware
+app.add_middleware(SlowAPIMiddleware)
 
 # Request ID & Standard Error Envelope
 app.add_middleware(RequestIdMiddleware)
@@ -75,12 +67,14 @@ app.include_router(api_router)
 
 @app.get("/healthz")
 @app.get("/api/healthz")
+@limiter.exempt
 async def healthz() -> dict[str, str]:
     return {"status": "ok", "env": settings.ENV}
 
 
 @app.get("/readyz")
 @app.get("/api/readyz")
+@limiter.exempt
 async def readyz() -> dict[str, Any]:
     try:
         with engine.connect() as conn:
