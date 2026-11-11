@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class SellerPublicItem(BaseModel):
@@ -70,6 +70,25 @@ class CaseCreateRequest(BaseModel):
     issue_category: str
     customer_narrative: str = Field(min_length=5, max_length=5000)
     evidence_urls: list[str] = Field(default_factory=list)
+
+    @field_validator("evidence_urls", mode="before")
+    @classmethod
+    def _clean_evidence_urls(cls, value: Any) -> Any:
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            return value
+        cleaned: list[Any] = []
+        for item in value:
+            if item is None:
+                continue
+            if isinstance(item, str):
+                stripped = item.strip()
+                if stripped:
+                    cleaned.append(stripped)
+            else:
+                cleaned.append(item)
+        return cleaned
 
 
 class CaseSummaryItem(BaseModel):

@@ -45,6 +45,7 @@ async def upload_file(
     )
     return {
         "file_id": record.id,
+        "id": record.id,
         "filename": record.original_filename,
         "mime_type": record.mime_type,
         "size_bytes": record.file_size_bytes,

@@ -112,10 +112,15 @@ function ComplaintForm() {
 
       if (res.ok) {
         const data = await res.json();
-        setUploadedFiles([
-          ...uploadedFiles,
+        const fileId = data.file_id ?? data.id;
+        if (typeof fileId !== "string" || !fileId.trim()) {
+          toast.error("Upload succeeded without a valid file reference");
+          return;
+        }
+        setUploadedFiles((prev) => [
+          ...prev,
           {
-            id: data.file_id ?? data.id,
+            id: fileId,
             filename: file.name,
             size: file.size,
           },
@@ -123,7 +128,7 @@ function ComplaintForm() {
         toast.success(`Uploaded ${file.name}`);
       } else {
         const err = await res.json();
-        toast.error(err.error?.message || "Failed to upload file");
+        toast.error(err.error?.message || err.detail || "Failed to upload file");
       }
     } catch {
       toast.error("Network error uploading photo");
@@ -150,6 +155,9 @@ function ComplaintForm() {
 
     try {
       setSubmitting(true);
+      const evidenceIds = uploadedFiles
+        .map((f) => f.id)
+        .filter((id): id is string => typeof id === "string" && id.trim().length > 0);
       const res = await apiFetch("/api/v1/buyer/cases", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -157,7 +165,7 @@ function ComplaintForm() {
           order_id: selectedOrderId,
           issue_category: category,
           customer_narrative: narrative.trim(),
-          evidence_urls: uploadedFiles.map((f) => f.id),
+          evidence_urls: evidenceIds,
         }),
       });
 
@@ -167,7 +175,12 @@ function ComplaintForm() {
         router.push("/buyer/cases");
       } else {
         const err = await res.json();
-        toast.error(err.error?.message || "Failed to create complaint case");
+        const message =
+          err.error?.details?.[0]?.msg ||
+          err.error?.message ||
+          err.detail ||
+          "Failed to create complaint case";
+        toast.error(message);
       }
     } catch {
       toast.error("Network error submitting complaint");

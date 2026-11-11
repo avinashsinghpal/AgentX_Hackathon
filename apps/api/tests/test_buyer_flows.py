@@ -307,3 +307,117 @@ def test_complaint_case_creation_and_scoping(client: TestClient, db: Session):
     # Buyer B attempts to view Buyer A's case detail -> 404 Not Found (scoped)
     res_b_view = client.get(f"/api/v1/buyer/cases/{case_id}", headers=headers_b)
     assert res_b_view.status_code == 404
+
+
+def test_buyer_complaint_submission_with_uploaded_photo_and_null_evidence_sanitization(
+    client: TestClient,
+    db: Session,
+) -> None:
+    import io
+    from datetime import UTC, datetime
+
+    from app.core.security import hash_password
+    from app.models.buyer import Buyer
+    from app.models.order import Order
+    from app.models.seller import Seller
+    from app.models.user import User
+
+    seller_user = User(
+        email="seller_upload_case@test.com",
+        password_hash=hash_password("SellerPass123!"),
+        role="seller",
+        full_name="Evidence Shop Owner",
+    )
+    db.add(seller_user)
+    db.flush()
+    seller = Seller(user_id=seller_user.id, store_name="Evidence Shop")
+    db.add(seller)
+    db.flush()
+
+    buyer_user = User(
+        email="buyer_upload_case@test.com",
+        password_hash=hash_password("BuyerPass123!"),
+        role="buyer",
+        full_name="Photo Buyer",
+    )
+    db.add(buyer_user)
+    db.flush()
+    buyer = Buyer(user_id=buyer_user.id)
+    db.add(buyer)
+    db.flush()
+
+    order1 = Order(
+        seller_id=seller.id,
+        buyer_id=buyer.id,
+        order_number="ORD-PHOTO-1",
+        order_date=datetime.now(UTC),
+        order_status="delivered",
+        total_amount=99900,
+        currency="INR",
+        payment_method="prepaid",
+        payment_status="captured",
+        shipping_address={"street": "1 Main", "city": "Bengaluru", "pincode": "560001"},
+        items=[],
+    )
+    order2 = Order(
+        seller_id=seller.id,
+        buyer_id=buyer.id,
+        order_number="ORD-PHOTO-2",
+        order_date=datetime.now(UTC),
+        order_status="delivered",
+        total_amount=49900,
+        currency="INR",
+        payment_method="prepaid",
+        payment_status="captured",
+        shipping_address={"street": "1 Main", "city": "Bengaluru", "pincode": "560001"},
+        items=[],
+    )
+    db.add_all([order1, order2])
+    db.commit()
+
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "buyer_upload_case@test.com", "password": "BuyerPass123!"},
+    )
+    assert login_res.status_code == 200
+    headers = {"Authorization": f"Bearer {login_res.json()['token']}"}
+
+    jpeg_bytes = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xdb"
+    upload_res = client.post(
+        "/api/v1/files/upload",
+        headers=headers,
+        files={"file": ("hack 1.jpg", io.BytesIO(jpeg_bytes), "image/jpeg")},
+    )
+    assert upload_res.status_code == 201
+    upload_data = upload_res.json()
+    assert upload_data["file_id"] == upload_data["id"]
+
+    # Case creation with uploaded file ID succeeds and attaches the file
+    res_case = client.post(
+        "/api/v1/buyer/cases",
+        headers=headers,
+        json={
+            "order_id": order1.id,
+            "issue_category": "missing_item",
+            "customer_narrative": "the item is broken into pieces",
+            "evidence_urls": [upload_data["file_id"]],
+        },
+    )
+    assert res_case.status_code == 200
+    case_id = res_case.json()["id"]
+    detail_res = client.get(f"/api/v1/buyer/cases/{case_id}", headers=headers)
+    assert detail_res.status_code == 200
+    assert detail_res.json()["evidence_urls"] == [upload_data["file_id"]]
+
+    # Stale client null/empty entries in evidence_urls do not cause 422
+    res_null_case = client.post(
+        "/api/v1/buyer/cases",
+        headers=headers,
+        json={
+            "order_id": order2.id,
+            "issue_category": "damaged",
+            "customer_narrative": "the package arrived broken into pieces",
+            "evidence_urls": [None, ""],
+        },
+    )
+    assert res_null_case.status_code == 200
