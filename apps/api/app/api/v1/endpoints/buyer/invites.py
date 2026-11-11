@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import or_, update
 
 from app.api.deps import CurrentBuyer, DbSession
 from app.models.buyer import Buyer
@@ -68,6 +69,17 @@ def get_invite_details(
             message="This invitation token has already been accepted.",
         )
 
+    if link.invite_status == "revoked":
+        return InviteInfoResponse(
+            valid=False,
+            invite_token=token,
+            seller_name=seller_name,
+            seller_id=link.seller_id,
+            customer_email=customer_email,
+            expires_at=link.expires_at.isoformat() if link.expires_at else None,
+            message="This invitation token has been revoked.",
+        )
+
     return InviteInfoResponse(
         valid=True,
         invite_token=token,
@@ -97,33 +109,86 @@ def accept_invite(
             detail="Invitation link is invalid or does not exist.",
         )
 
+    # Idempotent for the same buyer (accepting again returns success)
+    if link.invite_status == "accepted" and link.buyer_id == buyer.id:
+        seller = db.query(Seller).filter(Seller.id == link.seller_id).first()
+        seller_name = seller.store_name if seller else "Merchant"
+        return InviteAcceptResponse(
+            success=True,
+            message=f"Successfully connected to {seller_name}.",
+            seller_name=seller_name,
+            seller_id=link.seller_id,
+        )
+
     now = datetime.now(UTC)
     if link.expires_at and ensure_utc(link.expires_at) < now:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This invitation link has expired.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation link is invalid or does not exist.",
         )
 
-    if link.invite_status == "accepted" and link.buyer_id != buyer.id:
+    if link.invite_status != "pending":
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This invitation has already been claimed by another account.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation link is invalid or does not exist.",
+        )
+
+    if hasattr(link, "revoked_at") and getattr(link, "revoked_at") is not None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation link is invalid or does not exist.",
         )
 
     seller = db.query(Seller).filter(Seller.id == link.seller_id).first()
     seller_name = seller.store_name if seller else "Merchant"
 
-    # Link buyer
-    link.buyer_id = buyer.id
-    link.invite_status = "accepted"
-    link.accepted_at = now
-
-    # Also automatically link any existing orders for this seller that don't have a buyer assigned yet
-    unassigned_orders = (
-        db.query(Order).filter(Order.seller_id == link.seller_id, Order.buyer_id.is_(None)).all()
+    # Check if buyer is already linked to this seller via another link
+    existing_link = (
+        db.query(SellerCustomerLink)
+        .filter(
+            SellerCustomerLink.seller_id == link.seller_id,
+            SellerCustomerLink.buyer_id == buyer.id,
+            SellerCustomerLink.id != link.id,
+        )
+        .first()
     )
-    for o in unassigned_orders:
-        o.buyer_id = buyer.id
+
+    # Atomic single-use update: verify invite is still pending and not expired/revoked
+    update_stmt = (
+        update(SellerCustomerLink)
+        .where(
+            SellerCustomerLink.id == link.id,
+            SellerCustomerLink.invite_status == "pending",
+            or_(
+                SellerCustomerLink.expires_at.is_(None),
+                SellerCustomerLink.expires_at > now,
+            ),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if hasattr(SellerCustomerLink, "revoked_at"):
+        update_stmt = update_stmt.where(SellerCustomerLink.revoked_at.is_(None))
+
+    if existing_link:
+        # Do not create duplicate link; consume this invite without creating a duplicate buyer connection
+        update_values = {
+            "invite_status": "accepted",
+            "accepted_at": now,
+        }
+    else:
+        update_values = {
+            "buyer_id": buyer.id,
+            "invite_status": "accepted",
+            "accepted_at": now,
+        }
+
+    res = db.execute(update_stmt.values(**update_values))
+    if res.rowcount == 0:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation link is invalid or does not exist.",
+        )
 
     db.commit()
 
@@ -134,9 +199,7 @@ def accept_invite(
         actor_id=buyer.user_id,
         seller_id=link.seller_id,
         payload={
-            "token": token,
             "buyer_id": buyer.id,
-            "linked_orders_count": len(unassigned_orders),
         },
     )
 

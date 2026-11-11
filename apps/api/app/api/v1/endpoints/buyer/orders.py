@@ -18,24 +18,7 @@ def get_buyer_orders(
     buyer: CurrentBuyer,
     db: DbSession,
 ) -> list[BuyerOrderSummary]:
-    # Find all sellers the buyer has linked with
-    linked_seller_ids = [
-        link.seller_id
-        for link in db.query(SellerCustomerLink)
-        .filter(SellerCustomerLink.buyer_id == buyer.id)
-        .all()
-    ]
-
-    # Query orders directly assigned to buyer or under linked sellers
-    if linked_seller_ids:
-        query = db.query(Order).filter(
-            or_(
-                Order.buyer_id == buyer.id,
-                Order.seller_id.in_(linked_seller_ids),
-            )
-        )
-    else:
-        query = db.query(Order).filter(Order.buyer_id == buyer.id)
+    query = db.query(Order).filter(Order.buyer_id == buyer.id)
 
     orders = query.order_by(Order.order_date.desc()).all()
     results: list[BuyerOrderSummary] = []

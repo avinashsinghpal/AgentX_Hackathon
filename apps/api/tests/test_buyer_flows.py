@@ -184,12 +184,11 @@ def test_buyer_accepts_invite_and_links_orders(client: TestClient, db: Session):
     assert res_accept.status_code == 200
     assert res_accept.json()["success"] is True
 
-    # Check buyer orders endpoint now contains the linked order
+    # Invite connects buyer to seller, but does NOT automatically claim unowned orders
     res_orders = client.get("/api/v1/buyer/orders", headers=buyer_headers)
     assert res_orders.status_code == 200
     orders_data = res_orders.json()
-    assert len(orders_data) >= 1
-    assert any(o["order_number"] == "ORD-LINK-01" for o in orders_data)
+    assert len(orders_data) == 0
 
 
 def test_complaint_case_creation_and_scoping(client: TestClient, db: Session):
