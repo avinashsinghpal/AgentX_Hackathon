@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 interface InviteItem {
   id: string;
@@ -85,7 +86,7 @@ export default function SellerCustomersPage() {
 
     try {
       setGeneratingInvite(true);
-      const res = await fetch("/api/v1/seller/customers/invites", {
+      const res = await apiFetch("/api/v1/seller/customers/invites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ customer_email: email }),
@@ -123,7 +124,7 @@ export default function SellerCustomersPage() {
   const handleSeedDemoOrders = async () => {
     try {
       setSeeding(true);
-      const res = await fetch("/api/v1/seller/orders/demo-seed", {
+      const res = await apiFetch("/api/v1/seller/orders/demo-seed", {
         method: "POST",
       });
 

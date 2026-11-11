@@ -14,6 +14,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 interface OrderOption {
   id: string;
@@ -104,7 +105,7 @@ function ComplaintForm() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const res = await fetch("/api/v1/files/upload", {
+      const res = await apiFetch("/api/v1/files/upload", {
         method: "POST",
         body: formData,
       });
@@ -149,7 +150,7 @@ function ComplaintForm() {
 
     try {
       setSubmitting(true);
-      const res = await fetch("/api/v1/buyer/cases", {
+      const res = await apiFetch("/api/v1/buyer/cases", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

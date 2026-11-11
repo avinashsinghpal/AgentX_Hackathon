@@ -4,7 +4,11 @@ from typing import Annotated
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_session_token, verify_csrf_token
+from app.core.security import (
+    decode_session_token,
+    verify_csrf_token,
+    verify_session_csrf_token,
+)
 from app.db.session import SessionLocal
 from app.models.buyer import Buyer
 from app.models.seller import Seller
@@ -24,14 +28,16 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 def get_token_from_request(
     request: Request,
-    sr_session: str | None = Cookie(None),
-    authorization: str | None = Header(None),
+    sr_session: str | None = None,
+    authorization: str | None = None,
 ) -> str | None:
     """Extract session token from Authorization header or HTTP-only cookie."""
-    if authorization and authorization.startswith("Bearer "):
-        return authorization.removeprefix("Bearer ").strip()
-    if sr_session:
-        return sr_session
+    auth_header = authorization if isinstance(authorization, str) else request.headers.get("authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        return auth_header.removeprefix("Bearer ").strip()
+    cookie_val = sr_session if isinstance(sr_session, str) else request.cookies.get("sr_session")
+    if cookie_val:
+        return cookie_val
     return None
 
 
@@ -41,6 +47,25 @@ def get_current_user(
     sr_session: str | None = Cookie(None),
     authorization: str | None = Header(None),
 ) -> User:
+    # CSRF enforcement:
+    # Requests authenticated via ambient cookie credentials (sr_session) must supply
+    # a matching X-CSRF-Token header bound via HMAC to the session identifier on all
+    # mutating HTTP methods (POST, PUT, PATCH, DELETE).
+    # Exemptions:
+    # 1. Safe HTTP methods (GET, HEAD, OPTIONS)
+    # 2. Authorization: Bearer header authentication (non-ambient browser credentials)
+    # 3. Unauthenticated endpoints (login, register) which do not require get_current_user
+    is_cookie_auth = (not (authorization and authorization.startswith("Bearer "))) and bool(sr_session)
+    if is_cookie_auth and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        cookie_csrf = request.cookies.get("sr_csrf")
+        header_csrf = request.headers.get("x-csrf-token")
+        if not sr_session or not verify_session_csrf_token(sr_session, cookie_csrf, header_csrf):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="CSRF token validation failed or missing.",
+                headers={"X-Error-Code": "CSRF_FAILED"},
+            )
+
     token = get_token_from_request(request, sr_session, authorization)
     if not token:
         raise HTTPException(
@@ -72,7 +97,42 @@ def get_current_user(
     return user
 
 
+def get_optional_current_user(
+    request: Request,
+    db: DbSession,
+    sr_session: str | None = Cookie(None),
+    authorization: str | None = Header(None),
+) -> User | None:
+    is_cookie_auth = (
+        not (authorization and isinstance(authorization, str) and authorization.startswith("Bearer "))
+    ) and bool(sr_session)
+    if is_cookie_auth and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        cookie_csrf = request.cookies.get("sr_csrf")
+        header_csrf = request.headers.get("x-csrf-token")
+        if not sr_session or not verify_session_csrf_token(sr_session, cookie_csrf, header_csrf):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="CSRF token validation failed or missing.",
+                headers={"X-Error-Code": "CSRF_FAILED"},
+            )
+
+    token = get_token_from_request(request, sr_session, authorization)
+    if not token:
+        return None
+
+    payload = decode_session_token(token)
+    if not payload:
+        return None
+
+    user_id = payload.get("sub")
+    if not user_id:
+        return None
+
+    return db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalCurrentUser = Annotated[User | None, Depends(get_optional_current_user)]
 
 
 def require_role(allowed_role: str) -> Callable[[User], User]:

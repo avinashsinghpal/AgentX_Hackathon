@@ -17,7 +17,7 @@ os.environ["SECRET_KEY"] = "test-secret-key-32-chars-minimum-abcdef123456"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 from app.api.deps import get_db
-from app.core.security import create_session_token, generate_csrf_token
+from app.core.security import create_session_token, generate_session_csrf_token
 from app.db.base import Base
 from app.db.session import build_engine
 from app.main import app
@@ -64,7 +64,7 @@ def client(db: Session) -> Generator[TestClient, None, None]:
 def auth_headers_for_user() -> Any:
     def _create_headers(user_id: str, role: str) -> dict[str, str]:
         token = create_session_token(user_id=user_id, role=role)
-        csrf = generate_csrf_token()
+        csrf = generate_session_csrf_token(token)
         return {
             "Authorization": f"Bearer {token}",
             "X-CSRF-Token": csrf,

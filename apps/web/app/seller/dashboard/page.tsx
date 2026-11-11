@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 interface SellerMetrics {
   total_orders: number;
@@ -71,7 +72,7 @@ export default function SellerDashboardPage() {
   const handleSeedDemoOrders = async () => {
     try {
       setSeeding(true);
-      const res = await fetch("/api/v1/seller/orders/demo-seed", {
+      const res = await apiFetch("/api/v1/seller/orders/demo-seed", {
         method: "POST",
       });
       if (res.ok) {

@@ -14,6 +14,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 interface InviteInfo {
   valid: boolean;
@@ -78,7 +79,7 @@ export default function InviteAcceptancePage() {
   const handleAcceptInvite = async () => {
     try {
       setAccepting(true);
-      const res = await fetch(`/api/v1/invites/${token}/accept`, {
+      const res = await apiFetch(`/api/v1/invites/${token}/accept`, {
         method: "POST",
       });
 

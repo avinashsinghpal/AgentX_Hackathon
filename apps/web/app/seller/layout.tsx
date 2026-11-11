@@ -15,6 +15,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 const navigationItems = [
   { name: "Dashboard", href: "/seller/dashboard", icon: LayoutDashboard },
@@ -35,7 +36,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
   const handleLogout = async () => {
     setSigningOut(true);
     try {
-      await fetch("/api/v1/auth/logout", { method: "POST" });
+      await apiFetch("/api/v1/auth/logout", { method: "POST" });
     } catch {
       // Continue redirect even on network error
     }

@@ -13,6 +13,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 export default function SellerOperationsPage() {
   const [warehousePins, setWarehousePins] = useState<string[]>(["560001"]);
@@ -100,7 +101,7 @@ export default function SellerOperationsPage() {
 
     try {
       setSaving(true);
-      const res = await fetch("/api/v1/seller/operations", {
+      const res = await apiFetch("/api/v1/seller/operations", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -8,6 +8,8 @@
  * evaluation and storage.
  */
 
+import { apiFetch } from "./api-client";
+
 export interface ReturnsPolicy {
   window_days: number;
   non_returnable_categories: string[];
@@ -172,7 +174,7 @@ export async function policyRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(`${POLICY_BASE}${path}`, {
+  const response = await apiFetch(`${POLICY_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",

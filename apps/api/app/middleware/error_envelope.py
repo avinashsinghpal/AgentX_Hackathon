@@ -46,7 +46,15 @@ def setup_error_handlers(app: FastAPI) -> None:
             request_id,
         )
         headers = dict(exc.headers) if exc.headers else {}
-        code = "RATE_LIMITED" if exc.status_code == 429 else f"HTTP_{exc.status_code}"
+        if exc.status_code == 429:
+            code = "RATE_LIMITED"
+        elif exc.status_code == 403 and (
+            headers.get("X-Error-Code") == "CSRF_FAILED"
+            or "CSRF" in str(exc.detail).upper()
+        ):
+            code = "CSRF_FAILED"
+        else:
+            code = f"HTTP_{exc.status_code}"
         return JSONResponse(
             status_code=exc.status_code,
             headers=headers,

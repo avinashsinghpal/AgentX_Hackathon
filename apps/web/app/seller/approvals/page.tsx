@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 interface ApprovalApiItem {
   id: string;
@@ -98,7 +99,7 @@ export default function SellerApprovalsPage() {
     if (!selectedApproval) return;
     try {
       setSubmitting(true);
-      const res = await fetch(`/api/v1/seller/approvals/${selectedApproval.id}/decide`, {
+      const res = await apiFetch(`/api/v1/seller/approvals/${selectedApproval.id}/decide`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

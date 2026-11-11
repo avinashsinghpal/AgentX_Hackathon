@@ -2,7 +2,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser, get_token_from_request
 from app.core.config import settings
 from app.core.limiter import (
     check_failed_login_limit,
@@ -12,7 +12,9 @@ from app.core.limiter import (
 )
 from app.core.security import (
     create_session_token,
+    decode_session_token,
     generate_csrf_token,
+    generate_session_csrf_token,
     hash_password,
     verify_password,
 )
@@ -32,7 +34,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 def _set_auth_cookies(response: Response, user_id: str, role: str) -> tuple[str, str]:
     session_token = create_session_token(user_id=user_id, role=role)
-    csrf_token = generate_csrf_token()
+    csrf_token = generate_session_csrf_token(session_token)
 
     is_prod = settings.ENV == "production"
 
@@ -229,9 +231,36 @@ def login(
 
 
 @router.post("/logout")
-def logout(response: Response) -> dict[str, Any]:
+def logout(
+    current_user: OptionalCurrentUser,
+    response: Response,
+) -> dict[str, Any]:
     _clear_auth_cookies(response)
     return {"success": True, "message": "Signed out successfully."}
+
+
+@router.post("/refresh")
+def refresh_session(
+    request: Request,
+    response: Response,
+    db: DbSession,
+) -> dict[str, str]:
+    token = get_token_from_request(request)
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired or invalid.",
+        )
+    payload = decode_session_token(token)
+    if not payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired or invalid.",
+        )
+    user_id = payload.get("sub")
+    role = payload.get("role", "buyer")
+    _, new_csrf = _set_auth_cookies(response, user_id, role)
+    return {"status": "ok", "csrf_token": new_csrf}
 
 
 @router.get("/me")

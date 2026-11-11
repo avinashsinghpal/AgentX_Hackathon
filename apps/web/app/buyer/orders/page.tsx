@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 interface SellerDirectoryItem {
   id: string;
@@ -105,7 +106,7 @@ export default function BuyerOrdersPage() {
 
     try {
       setLinkingOrder(true);
-      const res = await fetch("/api/v1/buyer/orders/link", {
+      const res = await apiFetch("/api/v1/buyer/orders/link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

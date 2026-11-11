@@ -88,6 +88,27 @@ def decode_session_token(token: str) -> dict[str, Any] | None:
         return None
 
 
+def generate_session_csrf_token(session_id: str) -> str:
+    """Derive an HMAC-bound CSRF token for a specific session identifier."""
+    key = settings.SECRET_KEY.encode("utf-8")
+    msg = f"csrf:{session_id}".encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def verify_session_csrf_token(
+    session_id: str,
+    cookie_csrf: str | None,
+    header_csrf: str | None,
+) -> bool:
+    """Verify CSRF token match using constant-time comparison and HMAC session binding."""
+    if not cookie_csrf or not header_csrf:
+        return False
+    if not hmac.compare_digest(cookie_csrf, header_csrf):
+        return False
+    expected_csrf = generate_session_csrf_token(session_id)
+    return hmac.compare_digest(cookie_csrf, expected_csrf)
+
+
 def generate_csrf_token() -> str:
     """Generate a cryptographically secure CSRF token."""
     return secrets.token_urlsafe(32)

@@ -20,6 +20,7 @@ import {
   FileImage,
 } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 interface CaseDetail {
   case: {
@@ -205,7 +206,7 @@ export default function CaseRoomPage() {
     setSending(true);
 
     try {
-      const res = await fetch(`/api/v1/buyer/cases/${caseId}/chat`, {
+      const res = await apiFetch(`/api/v1/buyer/cases/${caseId}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text }),

@@ -179,3 +179,13 @@ sequenceDiagram
 ### 6. Zero Emoji & Zero Runtime Assets
 - The entire codebase, agent replies, UI copy, and system logs enforce the strict zero-emoji mandate.
 - All visual assets are 100% self-hosted SVGs and canvas animations; zero external blob dependencies.
+
+### 7. CSRF Protection and Session-Bound Verification
+- **Double-Submit HMAC Binding:** State-changing HTTP requests (`POST`, `PUT`, `PATCH`, `DELETE`) authenticated by browser session cookies require a valid `X-CSRF-Token` header matching the `sr_csrf` cookie.
+- **Cryptographic Binding:** Tokens are derived as an HMAC-SHA256 of the session identifier using the server's secret key (`SECRET_KEY`), preventing attacker-planted cookie values from passing verification.
+- **Strict Method & Auth Exemptions:**
+  1. *Safe Methods:* `GET`, `HEAD`, and `OPTIONS` do not alter state and are exempt.
+  2. *Unauthenticated Endpoints:* Public endpoints such as `/api/v1/auth/login`, `/api/v1/auth/register`, and `/api/v1/healthz` do not require CSRF tokens as no ambient session exists yet.
+  3. *Pure Bearer Token Authorization:* Requests authenticated exclusively via `Authorization: Bearer <token>` header (such as automated CLI or headless integrations) are exempt because ambient browser cookies are not transmitted.
+- **Frontend Layer:** All frontend mutating calls route through `apiFetch` in `apps/web/lib/api-client.ts`, which reads the `sr_csrf` cookie, attaches `X-CSRF-Token`, and automatically requests a fresh token via `POST /api/v1/auth/refresh` upon receiving a `CSRF_FAILED` (HTTP 403) envelope.
+- **Continuous Enforcement:** Verified in CI and pre-commit checks via `scripts/check-no-raw-mutating-fetch.js`.

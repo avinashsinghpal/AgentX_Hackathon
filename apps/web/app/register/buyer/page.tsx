@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag, ArrowLeft, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 
 export default function RegisterBuyerPage() {
   const router = useRouter();
@@ -30,7 +31,7 @@ export default function RegisterBuyerPage() {
     setError(null);
 
     try {
-      const res = await fetch("/api/v1/auth/register/buyer", {
+      const res = await apiFetch("/api/v1/auth/register/buyer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
