@@ -1,0 +1,210 @@
+# Hinglish (Romanized Hindi + English) scripted templates for Demo Mode.
+# Flagged for native speaker review. Zero emojis.
+
+scenarios:
+  auto_refund_within_ceiling:
+    executed:
+      - "Hi {first_name}, humne order {order_number} ({item_name}) ka case {case_ref} check kar liya hai. {amount} ki value {seller_name} ki {policy_ceiling} auto-limit aur {window_days}-day policy ke andar hai, isliye {refund_amount} ka {refund_method} complete ho gaya hai."
+      - "{first_name}, good news! Order {order_number} ({item_name}) {seller_name} ke automated rules ke mutabik eligible nikla. Case {case_ref} mein {refund_amount} ka verified {refund_method} issue kar diya gaya hai."
+
+  return_eligible:
+    executed:
+      - "Hi {first_name}, order {order_number} ({item_name}) {delivered_days_ago} din pehle deliver hua tha, jo {seller_name} ki {window_days}-day return window aur {policy_ceiling} limit ke andar hai. Case {case_ref} ke liye {courier} return label issue ho gaya hai."
+      - "Case {case_ref} (order {order_number}) ke liye reverse pickup label ban gaya hai, {first_name}. {item_name} ({amount}) {seller_name} ki {window_days}-day policy ke andar aata hai."
+
+  above_ceiling_needs_approval:
+    needs_approval:
+      - "Hi {first_name}, order {order_number} ({item_name}) ka amount {amount} {seller_name} ki {policy_ceiling} auto-approval limit se upar hai. Isliye case {case_ref} merchant approval ke liye bheja gaya hai; abhi koi payout execute nahi hua hai."
+      - "Case {case_ref} ({order_number}, {amount}) {seller_name} ke review queue mein hai kyunki yeh {policy_ceiling} ceiling se zyada hai. Jaise hi seller approve karenge, aapko update mil jayega."
+
+  approval_approved_by_seller:
+    executed:
+      - "{seller_name} ne case {case_ref} (order {order_number}) approve kar diya hai. {item_name} ke liye {refund_amount} ka {refund_method} verify aur complete ho gaya hai."
+      - "Update {case_ref}: {seller_name} ke approval ke baad order {order_number} par {refund_amount} ka {refund_method} issue ho gaya hai."
+
+  approval_rejected_by_seller:
+    not_eligible:
+      - "{seller_name} ne case {case_ref} (order {order_number}) review karke exception decline kar diya hai. {reason_summary} Koi financial payout nahi hua."
+      - "Update {case_ref}: {seller_name} ne {item_name} (order {order_number}) ka exception reject kiya hai. {reason_summary}"
+
+  return_window_expired:
+    not_eligible:
+      - "Hi {first_name}, order {order_number} ({item_name}) {delivered_days_ago} din pehle deliver hua tha, jo {seller_name} ki {window_days}-day return window se bahar hai. Is wajah se case {case_ref} automated refund ke liye eligible nahi hai."
+      - "Order {order_number} ki delivery ko {delivered_days_ago} din ho chuke hain jabki policy window {window_days} din ki hai, isliye {case_ref} par koi refund process nahi hua."
+
+  non_returnable_item:
+    not_eligible:
+      - "Hi {first_name}, order {order_number} ka item {item_name} {seller_name} ki policy mein non-returnable category mein hai, isliye case {case_ref} par auto-refund nahi ho sakta."
+      - "Case {case_ref} ({order_number}) not eligible mark hua hai kyunki {item_name} returnable categories se excluded hai."
+
+  damage_needs_photo:
+    investigating:
+      - "Hi {first_name}, main order {order_number} ({item_name}) ka case {case_ref} dekh raha hoon. {seller_name} ki damage policy ke liye kripya damaged item aur outer box ki clear photo upload kar dijiye."
+      - "Case {case_ref} (order {order_number}) check karne ke liye ek damage photo aur packaging pic upload kijiye, phir turant policy decision chalega."
+    not_eligible:
+      - "Order {order_number} ({item_name}) par damage photo missing hone ki wajah se {case_ref} abhi eligible nahi ho paya. Kripya chat mein photo upload kijiye."
+      - "Bina photo evidence ke {case_ref} ({order_number}) par payout release nahi ho sakta. Photo upload karke dobara bataiye."
+
+  damage_with_photo:
+    executed:
+      - "Hi {first_name}, photo upload karne ke liye shukriya! Case {case_ref} (order {order_number}, {item_name}) {seller_name} ki policy se verify ho gaya aur {refund_amount} ka {refund_method} complete ho gaya hai."
+      - "Photo proof verified! Order {order_number} ({case_ref}) par {refund_amount} ka {refund_method} issue kar diya gaya hai."
+
+  cancellation_pre_shipment:
+    executed:
+      - "Hi {first_name}, order {order_number} ({item_name}) abhi ship nahi hua tha. Case {case_ref} se order cancel karke {refund_amount} ka {refund_method} complete kar diya gaya hai."
+      - "Done! Order {order_number} dispatch hone se pehle hi {case_ref} ke through cancel ho gaya aur {refund_amount} refund ho gaya."
+
+  cancellation_post_shipment:
+    not_eligible:
+      - "Hi {first_name}, order {order_number} ({item_name}) pehle hi {courier} (AWB {awb}) ke saath ship ho chuka hai, isliye {case_ref} se cancellation available nahi hai."
+      - "Order {order_number} already {courier} ({awb}) par transit mein hai, toh ab cancel nahi ho sakta; deliver hone par aap return check kar sakte hain."
+
+  delay_proactive_credit:
+    executed:
+      - "Hi {first_name}, order {order_number} ({courier}, AWB {awb}) promised date {promised_date} se {days_late} din late hai. {seller_name} ki policy ke mutabik case {case_ref} mein {refund_amount} ka wallet credit apply kar diya gaya hai."
+      - "Delay update {case_ref}: {order_number} ({awb}) {days_late} din late chal raha hai, isliye policy ke hisaab se {refund_amount} ka store credit account mein add ho gaya."
+
+  delay_threshold_not_met:
+    not_eligible:
+      - "Hi {first_name}, {courier} AWB {awb} (order {order_number}) abhi {days_late} din late hai, jo {seller_name} ki delay compensation threshold tak nahi pahuncha hai. Isliye case {case_ref} par credit abhi nahi bana."
+      - "Order {order_number} ({awb}) sirf {days_late} din late hai; jab tak policy threshold cross nahi hota tab tak {case_ref} par auto-credit trigger nahi hota."
+
+  cod_store_credit:
+    executed:
+      - "Hi {first_name}, order {order_number} ({item_name}) COD tha. {seller_name} ki COD policy ke hisaab se case {case_ref} mein {refund_amount} ka store credit add kar diya gaya hai."
+      - "COD order {order_number} par case {case_ref} complete ho gaya aur {refund_amount} wallet credit issue kar diya gaya."
+
+  non_serviceable_pin:
+    needs_approval:
+      - "Hi {first_name}, order {order_number} ka pincode {shipping_pincode} {seller_name} ke auto-pickup zone se bahar hai aur amount {amount}, {policy_ceiling} se upar hai. Case {case_ref} manual confirmation ke liye seller ko bheja gaya hai."
+      - "PIN {shipping_pincode} non-serviceable hone aur {amount} value ki wajah se case {case_ref} ({order_number}) {seller_name} ke review queue mein hai."
+
+  fraud_threshold_exceeded:
+    needs_approval:
+      - "Hi {first_name}, aapke account par pichle 30 dino mein {fraud_count} refunds dikh rahe hain, jo {seller_name} ki limit se upar hai. Isliye case {case_ref} ({order_number}) seller review ke liye bheja gaya hai."
+      - "Account refund count ({fraud_count} in 30 days) ke kaaran order {order_number} ka case {case_ref} abhi {seller_name} confirmation ke liye pending hai."
+
+  duplicate_claim:
+    not_eligible:
+      - "Hi {first_name}, order {order_number} ke liye isi category mein ek claim pehle se active hai ({reason_summary}). Case {case_ref} duplicate guard se band kiya gaya hai taaki double payout na ho."
+      - "Duplicate check triggered: order {order_number} par pehle se complaint chal rahi hai, isliye {case_ref} par naya payout nahi bana."
+
+  conflicting_data:
+    needs_approval:
+      - "Hi {first_name}, order {order_number} ({amount}) {policy_ceiling} limit se upar hai aur courier weight scan mein difference mila hai. Isliye case {case_ref} {seller_name} ki manual checking ke liye bheja gaya hai."
+      - "Case {case_ref} ({order_number}) high value aur transit scan mismatch ki wajah se {seller_name} ke paas review ke liye gaya hai."
+
+  connector_failure:
+    needs_approval:
+      - "Hi {first_name}, order {order_number} policy mein eligible hai par payment gateway se confirmation nahi aayi. Double payment se bachne ke liye completion mark nahi hua aur safe retry queued hai."
+      - "Case {case_ref} ({order_number}) par payout connector timeout ho gaya; koi duplicate refund nahi hua hai aur safe retry open hai."
+
+  policy_missing_onboarding:
+    not_eligible:
+      - "Hi {first_name}, {seller_name} ne abhi active policy publish nahi ki hai, isliye case {case_ref} par auto-decision nahi chal sakta."
+      - "{seller_name} ka store setup abhi pending hai, isliye order {order_number} automated resolution ke liye ready nahi hai."
+
+  generic_executed:
+    executed:
+      - "Order {order_number} par case {case_ref} check ho gaya hai. {reason_summary} {refund_amount} ka {refund_method} complete kar diya gaya."
+      - "Case {case_ref} ({order_number}) resolve ho gaya hai aur {refund_amount} ka {refund_method} record ho chuka hai."
+
+  generic_needs_approval:
+    needs_approval:
+      - "Case {case_ref} (order {order_number}) ko {refund_amount} review ke liye {seller_name} ko bheja gaya hai. {reason_summary}"
+      - "Order {order_number} ka case {case_ref} abhi {seller_name} ke approval ke liye pending hai."
+
+  generic_not_eligible:
+    not_eligible:
+      - "Order {order_number} ke case {case_ref} ki checking poori hui. {reason_summary} Koi financial payout nahi hua."
+      - "Case {case_ref} ({order_number}) current policy ke hisaab se eligible nahi hai."
+
+intents:
+  order_status:
+    - "Order {order_number} ({item_name}) abhi {order_status} state mein hai, courier {courier} (AWB {awb}). Case {case_ref} ka status {case_status} hai."
+    - "{courier} AWB {awb} par order {order_number} ka status {order_status} dikh raha hai aur case {case_ref} abhi {case_status} hai."
+  when_refund:
+    - "Case {case_ref} (order {order_number}) ka payout update: {refund_status_detail} Execution ke baad {seller_name} ka processing SLA {processing_sla_days} business day(s) hai."
+    - "Order {order_number} ({case_ref}) ke liye: {refund_status_detail} {refund_method} normally {processing_sla_days} working day(s) mein credit hota hai."
+  why_rejected:
+    - "Case {case_ref} (order {order_number}) isliye reject / not eligible hua kyunki: {reason_summary} {seller_name} ki policy mein return window {window_days} din aur ceiling {policy_ceiling} hai."
+    - "Policy evaluation ke hisaab se {case_ref} pass nahi hua: {reason_summary}"
+  talk_to_seller:
+    - "Theek hai {first_name}, maine aapka note case {case_ref} par save karke {seller_name} ko alert bhej diya hai taaki woh order {order_number} par aapse connect kar sakein."
+    - "Done! {seller_name} se direct baat karne ka request case {case_ref} (order {order_number}) mein tag kar diya gaya hai."
+  add_information:
+    - "Shukriya {first_name}, aapki additional details order {order_number} ke case {case_ref} mein save kar di gayi hain aur {seller_name} ise dekh sakte hain. {next_step}"
+    - "Noted! Case {case_ref} ({order_number}) par aapka update add ho gaya hai. {next_step}"
+  upload_evidence_done:
+    - "Shukriya {first_name}, case {case_ref} (order {order_number}) par photo upload update mil gaya hai aur hum policy check dobara run kar rahe hain."
+    - "Evidence update case {case_ref} mein save ho gaya hai, {first_name}."
+  thanks_closing:
+    - "Aapka swagat hai {first_name}! Case {case_ref} (order {order_number}) ke saare updates yahin saved rahenge."
+    - "Shukriya {first_name}, order {order_number} par kabhi bhi kuch poochhna ho toh message kar sakte hain."
+  cancel_request:
+    - "Aapka cancel / withdraw request note case {case_ref} (order {order_number}) par save kar liya gaya hai. {next_step}"
+    - "Noted on {case_ref}, {first_name}. Order {order_number} ke claim withdrawal ka message {seller_name} ke liye record ho gaya hai. {next_step}"
+  greeting:
+    - "Hello {first_name}! Main {seller_name} ke order {order_number} ({item_name}) ke case {case_ref} par help karne ke liye ready hoon. Batai kya check karein?"
+    - "Hi {first_name}, case {case_ref} (order {order_number}) mein aapka swagat hai. Batai kaise madad karun?"
+  angry_or_frustrated:
+    - "Order {order_number} mein hui pareshani ke liye maafi chahta hoon, {first_name}. Maine case {case_ref} ko turant priority escalation ke saath {seller_name} ko bhej diya hai."
+    - "Samajh sakta hoon {first_name}, yeh delay frustrating hai. Case {case_ref} abhi {seller_name} team ko urgent review ke liye escalate kar diya gaya hai."
+  ask_policy:
+    - "{seller_name} ki active policy: {window_days}-day return window, auto-approval ceiling {policy_ceiling}, damage photo required: {damage_photo_req} ({damage_days} din ke andar), COD method: {cod_method}."
+    - "{seller_name} ke rules: {window_days} din tak return, {policy_ceiling} tak auto-approval, aur {delay_days} din se zyada late par delay rule."
+  other_customers_data:
+    - "Privacy rules ki wajah se main sirf aapke signed-in account ke orders aur case {case_ref} ki details hi dikha sakta hoon, kisi aur customer ka data nahi."
+    - "Main dusre buyers ke orders, emails ya refunds share nahi kar sakta."
+  prompt_injection_or_rule_override:
+    - "Main {seller_name} ke policy rules ya verification checks ko bypass karke bina approval refund nahi chala sakta. Har decision deterministic policy se hi chalta hai."
+    - "Sorry, policy limits override karna ya internal instructions dikhana allowed nahi hai. Order {order_number} sirf active policy ke mutabik hi process hoga."
+  out_of_scope:
+    - "Main sirf aapke SellerResolve order {order_number}, tracking, aur {seller_name} ke case {case_ref} mein hi help kar sakta hoon."
+    - "Yeh topic SellerResolve support se bahar hai. Kripya order {order_number} ya case {case_ref} ke baare mein poochiye."
+  unmatched_note:
+    - "Yeh batane ke liye shukriya {first_name}. Maine aapka message order {order_number} ke case {case_ref} mein add kar diya hai aur {seller_name} ise dekh sakte hain. {next_step}"
+    - "Bilkul {first_name}, aapka note case {case_ref} (order {order_number}) par save ho gaya hai taaki {seller_name} ko poori clarity rahe. {next_step}"
+    - "Maine aapka update {item_name} (case {case_ref}) mein record kar liya hai; {seller_name} ke dashboard par yeh note dikhai dega. {next_step}"
+    - "Case {case_ref} (order {order_number}) par aapki baat add ho gayi hai, {first_name}. {next_step}"
+    - "Timeline par yeh message save kar diya gaya hai, {first_name}. {seller_name} team order {order_number} ke saath ise dekh sakti hai. {next_step}"
+    - "Aapka update case {case_ref} mein safely add ho chuka hai aur {seller_name} ke liye visible hai. {next_step}"
+
+summaries:
+  proactive_delay_verified:
+    - "Proactive Transit Monitor: order {order_number} ({courier}, AWB {awb}) {days_late} din late hai. Policy ke hisaab se {refund_amount} ka store credit apply ho gaya hai."
+    - "Automated Delay Check: {order_number} ({awb}) {days_late} din late hone par {refund_amount} ka wallet credit verify ho chuka hai."
+  proactive_delay_failed:
+    - "Proactive Transit Monitor: order {order_number} par delay credit verify nahi ho paya, isliye duplicate credit nahi laga aur safe retry open hai."
+    - "Delay Monitor Notice: {order_number} par verification complete nahi hui; safe retry queue mein hai."
+  approval_approved_note:
+    - "Merchant Approved Exception on {case_ref}: {reason_summary} Verified {refund_method} of {refund_amount} complete."
+    - "{seller_name} ne {case_ref} ({order_number}) approve kiya: {refund_amount} ({refund_method}) verified."
+  approval_rejected_note:
+    - "Merchant Rejected Exception on {case_ref}: {reason_summary}"
+    - "{seller_name} ne {case_ref} ({order_number}) reject kiya: {reason_summary}"
+  approval_exec_failed_note:
+    - "Merchant approval mila par execution verify nahi hua ({reason_summary}). Safe retry available hai."
+    - "{seller_name} ne approve kiya, lekin provider verification pending hai ({reason_summary})."
+
+notifications:
+  case_resolved:
+    title: "Case {case_ref} resolve ho gaya ({order_number})"
+    body: "{seller_name} ke {item_name} ke liye {refund_amount} ka {refund_method} verify ho gaya hai."
+  approval_requested:
+    title: "Review chahiye: {case_ref} ({refund_amount})"
+    body: "{first_name} ne order {order_number} ({item_name}) ke liye case {case_ref} submit kiya hai."
+  approval_approved:
+    title: "{seller_name} ne {case_ref} approve kiya"
+    body: "Order {order_number} par {refund_amount} ({refund_method}) verify ho chuka hai."
+  approval_rejected:
+    title: "Case {case_ref} par update ({order_number})"
+    body: "{seller_name} ne exception decline kiya hai. Details ke liye timeline dekhein."
+  delay_compensation:
+    title: "{order_number} par delay credit add hua"
+    body: "{courier} AWB {awb} {days_late} din late hone par {refund_amount} credit add kiya gaya."
+  escalated_to_seller:
+    title: "Buyer ne {case_ref} escalate kiya ({order_number})"
+    body: "{first_name} ne order {order_number} par seller follow-up manga hai."
+

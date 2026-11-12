@@ -1,0 +1,210 @@
+# Hindi (Devanagari) scripted response templates for SellerResolve Demo Mode.
+# Flagged for native speaker review. Zero emojis.
+
+scenarios:
+  auto_refund_within_ceiling:
+    executed:
+      - "नमस्ते {first_name}, हमने ऑर्डर {order_number} ({item_name}) के केस {case_ref} की जांच की। {amount} की राशि {seller_name} की {policy_ceiling} स्वचालित सीमा और {window_days} दिन की नीति के भीतर है, इसलिए {refund_amount} का {refund_method} पूरा कर दिया गया है।"
+      - "{first_name}, ऑर्डर {order_number} ({item_name}) के लिए केस {case_ref} स्वीकृत हो गया है। {seller_name} की नीति के अनुसार {refund_amount} का सत्यापित {refund_method} जारी कर दिया गया है।"
+
+  return_eligible:
+    executed:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({item_name}) {delivered_days_ago} दिन पहले डिलीवर हुआ था, जो {seller_name} की {window_days} दिन की रिटर्न सीमा के भीतर है। केस {case_ref} के लिए {courier} रिटर्न पिकअप लेबल जारी कर दिया गया है।"
+      - "केस {case_ref} (ऑर्डर {order_number}) के लिए रिटर्न लेबल तैयार है। {item_name} ({amount}) {seller_name} की {window_days} दिन और {policy_ceiling} सीमा के अंतर्गत आता है।"
+
+  above_ceiling_needs_approval:
+    needs_approval:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({item_name}) की राशि {amount}, {seller_name} की {policy_ceiling} स्वचालित सीमा से अधिक है। इसलिए केस {case_ref} को मर्चेंट स्वीकृति के लिए भेजा गया है; अभी कोई भुगतान नहीं हुआ है।"
+      - "केस {case_ref} ({order_number}, {amount}) {seller_name} की समीक्षा के लिए कतार में है क्योंकि यह {policy_ceiling} की ऑटो-मंजूरी सीमा से ऊपर है।"
+
+  approval_approved_by_seller:
+    executed:
+      - "{seller_name} ने केस {case_ref} (ऑर्डर {order_number}) को मंजूरी दे दी है। {item_name} के लिए {refund_amount} का {refund_method} सत्यापित और पूरा हो गया है।"
+      - "अपडेट ({case_ref}): {seller_name} की स्वीकृति के बाद ऑर्डर {order_number} के लिए {refund_amount} का {refund_method} सफलतापूर्वक जारी हो गया है।"
+
+  approval_rejected_by_seller:
+    not_eligible:
+      - "{seller_name} ने ऑर्डर {order_number} के केस {case_ref} की समीक्षा के बाद अपवाद अनुरोध अस्वीकार कर दिया है। {reason_summary} कोई राशि जारी नहीं की गई है।"
+      - "केस {case_ref} ({order_number}) पर मर्चेंट द्वारा अनुरोध अस्वीकृत कर दिया गया है। {reason_summary}"
+
+  return_window_expired:
+    not_eligible:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({item_name}) {delivered_days_ago} दिन पहले डिलीवर हुआ था, जो {seller_name} की {window_days} दिन की रिटर्न अवधि से अधिक है। इसलिए केस {case_ref} ऑटो-रिफंड के लिए पात्र नहीं है।"
+      - "ऑर्डर {order_number} की डिलीवरी को {delivered_days_ago} दिन हो चुके हैं और नीति अवधि {window_days} दिन है, इसलिए केस {case_ref} पर कोई रिफंड जारी नहीं किया गया।"
+
+  non_returnable_item:
+    not_eligible:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} का उत्पाद {item_name}, {seller_name} की नीति में नॉन-रिटर्नेबल श्रेणी में आता है, इसलिए केस {case_ref} पर ऑटो-रिफंड उपलब्ध नहीं है।"
+      - "केस {case_ref} ({order_number}) अस्वीकार किया गया क्योंकि {item_name} रिटर्न-योग्य श्रेणियों से बाहर है।"
+
+  damage_needs_photo:
+    investigating:
+      - "नमस्ते {first_name}, हम ऑर्डर {order_number} ({item_name}) के केस {case_ref} की जांच कर रहे हैं। {seller_name} की नीति के लिए कृपया क्षतिग्रस्त उत्पाद और बाहरी पैकेजिंग की स्पष्ट फोटो अपलोड करें।"
+      - "केस {case_ref} ({order_number}) की प्रक्रिया पूरी करने के लिए कृपया नुकसान और बॉक्स की फोटो चैट में संलग्न करें।"
+    not_eligible:
+      - "केस {case_ref} (ऑर्डर {order_number}) के लिए फोटो सबूत आवश्यक हैं जो अभी संलग्न नहीं हैं, इसलिए स्वचालित भुगतान नहीं हो सका। कृपया फोटो अपलोड करें।"
+      - "बिना क्षति फोटो के ऑर्डर {order_number} पर केस {case_ref} पूरा नहीं हो सका। कृपया फोटो अपलोड करके पुनः प्रयास करें।"
+
+  damage_with_photo:
+    executed:
+      - "नमस्ते {first_name}, फोटो सबूत देने के लिए धन्यवाद। केस {case_ref} (ऑर्डर {order_number}, {item_name}) नीति के अनुसार सत्यापित हो गया है और {refund_amount} का {refund_method} पूरा कर दिया गया है।"
+      - "ऑर्डर {order_number} पर फोटो जांच के बाद केस {case_ref} के लिए {refund_amount} का {refund_method} जारी कर दिया गया है।"
+
+  cancellation_pre_shipment:
+    executed:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({item_name}) अभी शिप नहीं हुआ था। केस {case_ref} के तहत ऑर्डर रद्द कर {refund_amount} का {refund_method} पूरा कर दिया गया है।"
+      - "पुष्टि: ऑर्डर {order_number} शिप होने से पहले ही केस {case_ref} द्वारा रद्द कर दिया गया और {refund_amount} वापस कर दिया गया।"
+
+  cancellation_post_shipment:
+    not_eligible:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({item_name}) पहले ही {courier} (AWB {awb}) के माध्यम से शिप हो चुका है, इसलिए केस {case_ref} से प्री-शिपमेंट रद्दीकरण उपलब्ध नहीं है।"
+      - "ऑर्डर {order_number} पहले ही {courier} ({awb}) द्वारा रास्ते में है, इसलिए केस {case_ref} से रद्दीकरण नहीं हो सकता।"
+
+  delay_proactive_credit:
+    executed:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({courier}, AWB {awb}) वादा की गई तिथि {promised_date} से {days_late} दिन लेट है। {seller_name} नीति के तहत केस {case_ref} में {refund_amount} का स्टोर क्रेडिट जोड़ दिया गया है।"
+      - "देरी अपडेट ({case_ref}): ऑर्डर {order_number} ({awb}) {days_late} दिन देरी से है, इसलिए {refund_amount} का मुआवजा क्रेडिट कर दिया गया है।"
+
+  delay_threshold_not_met:
+    not_eligible:
+      - "नमस्ते {first_name}, {courier} ट्रैकिंग ({awb}) के अनुसार ऑर्डर {order_number} {days_late} दिन देर है, जो अभी {seller_name} की देरी मुआवजा सीमा तक नहीं पहुंचा है।"
+      - "केस {case_ref} ({order_number}) के लिए देरी {days_late} दिन है और अभी न्यूनतम सीमा से कम है, इसलिए क्रेडिट जारी नहीं हुआ।"
+
+  cod_store_credit:
+    executed:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({item_name}) कैश ऑन डिलीवरी (COD) था। {seller_name} की नीति के अनुसार केस {case_ref} में {refund_amount} का स्टोर क्रेडिट दिया गया है।"
+      - "COD ऑर्डर {order_number} के लिए केस {case_ref} पूरा हो गया है और {refund_amount} वॉलेट क्रेडिट के रूप में जोड़ा गया है।"
+
+  non_serviceable_pin:
+    needs_approval:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} का पिनकोड {shipping_pincode}, {seller_name} के ऑटो-पिकअप क्षेत्र से बाहर है और {amount} राशि {policy_ceiling} से अधिक है। केस {case_ref} सेलर समीक्षा के लिए भेजा गया है।"
+      - "पिनकोड {shipping_pincode} और {amount} मूल्य के कारण केस {case_ref} (ऑर्डर {order_number}) {seller_name} की जांच में है।"
+
+  fraud_threshold_exceeded:
+    needs_approval:
+      - "नमस्ते {first_name}, आपके खाते पर पिछले 30 दिनों में {fraud_count} रिफंड दर्ज हैं। इसलिए {seller_name} की जोखिम नीति के तहत केस {case_ref} ({order_number}) मर्चेंट समीक्षा के लिए भेजा गया है।"
+      - "पिछले 30 दिनों में {fraud_count} रिफंड होने के कारण ऑर्डर {order_number} का केस {case_ref} अभी {seller_name} की स्वीकृति की प्रतीक्षा में है।"
+
+  duplicate_claim:
+    not_eligible:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} के लिए इसी श्रेणी का एक सक्रिय दावा पहले से मौजूद है ({reason_summary})। केस {case_ref} डुप्लीकेट होने के कारण बंद किया गया है।"
+      - "केस {case_ref} पर दोहरे दावे की रोक लगी है क्योंकि ऑर्डर {order_number} पर पहले से एक केस चल रहा है।"
+
+  conflicting_data:
+    needs_approval:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} ({amount}) {policy_ceiling} सीमा से अधिक है और कूरियर स्कैन रिकॉर्ड में अंतर दिखा है, इसलिए केस {case_ref} {seller_name} समीक्षा के लिए भेजा गया है।"
+      - "केस {case_ref} ({order_number}) को {seller_name} सत्यापन के लिए रोका गया है क्योंकि मूल्य और ट्रांजिट वजन लॉग में अंतर है।"
+
+  connector_failure:
+    needs_approval:
+      - "नमस्ते {first_name}, ऑर्डर {order_number} नीति के अनुसार पात्र है, लेकिन पेमेंट कनेक्टर से सत्यापन नहीं मिल सका। कोई दोहरा भुगतान नहीं हुआ है और सुरक्षित पुनः प्रयास कतार में है।"
+      - "केस {case_ref} ({order_number}) पर कनेक्टर टाइमआउट के कारण भुगतान पूरा नहीं माना गया; यह सुरक्षित पुनः प्रयास के लिए लंबित है।"
+
+  policy_missing_onboarding:
+    not_eligible:
+      - "नमस्ते {first_name}, {seller_name} ने अभी सक्रिय रिफंड नीति प्रकाशित नहीं की है, इसलिए केस {case_ref} पर ऑटो-निर्णय उपलब्ध नहीं है।"
+      - "{seller_name} का ऑनबोर्डिंग पूरा नहीं हुआ है, इसलिए ऑर्डर {order_number} पर स्वचालित समाधान अभी उपलब्ध नहीं है।"
+
+  generic_executed:
+    executed:
+      - "ऑर्डर {order_number} के केस {case_ref} की जांच पूरी हो गई है। {reason_summary} {refund_amount} का {refund_method} पूरा कर दिया गया है।"
+      - "केस {case_ref} ({order_number}) पर निर्णय पूरा हो चुका है और {refund_amount} का {refund_method} दर्ज किया गया है।"
+
+  generic_needs_approval:
+    needs_approval:
+      - "केस {case_ref} (ऑर्डर {order_number}) को {refund_amount} की समीक्षा के लिए {seller_name} के पास भेजा गया है। {reason_summary}"
+      - "ऑर्डर {order_number} पर {case_ref} अभी {seller_name} की मंजूरी की प्रतीक्षा में है।"
+
+  generic_not_eligible:
+    not_eligible:
+      - "ऑर्डर {order_number} के केस {case_ref} की समीक्षा पूरी हुई। {reason_summary} कोई वित्तीय कार्रवाई नहीं की गई।"
+      - "केस {case_ref} ({order_number}) वर्तमान नीति के अंतर्गत पात्र नहीं है। कोई भुगतान नहीं हुआ।"
+
+intents:
+  order_status:
+    - "ऑर्डर {order_number} ({item_name}) की स्थिति अभी {order_status} है, कूरियर {courier} (AWB {awb})। केस {case_ref} की स्थिति {case_status} है।"
+    - "{courier} ट्रैकिंग (AWB {awb}) के अनुसार ऑर्डर {order_number} की स्थिति {order_status} है और केस {case_ref} अभी {case_status} पर है।"
+  when_refund:
+    - "केस {case_ref} (ऑर्डर {order_number}) पर रिफंड स्थिति: {refund_status_detail} निष्पादन के बाद {seller_name} का सामान्य समय {processing_sla_days} कार्य दिवस है।"
+    - "ऑर्डर {order_number} ({case_ref}) के लिए: {refund_status_detail} {refund_method} आमतौर पर {processing_sla_days} कार्य दिवसों में प्राप्त होता है।"
+  why_rejected:
+    - "केस {case_ref} (ऑर्डर {order_number}) इस कारण अस्वीकार किया गया: {reason_summary} {seller_name} की नीति में वापसी अवधि {window_days} दिन और सीमा {policy_ceiling} है।"
+    - "केस {case_ref} के नीति रिकॉर्ड के अनुसार: {reason_summary} इसलिए कोई स्वचालित भुगतान नहीं हुआ।"
+  talk_to_seller:
+    - "मैंने केस {case_ref} (ऑर्डर {order_number}) पर {seller_name} से सीधी बात करने का आपका अनुरोध जोड़ दिया है और मर्चेंट टीम को सूचना भेज दी है।"
+    - "ठीक है {first_name}, आपका संदेश {seller_name} की समीक्षा के लिए केस {case_ref} में प्राथमिकता से जोड़ दिया गया है।"
+  add_information:
+    - "धन्यवाद {first_name}, यह अतिरिक्त जानकारी ऑर्डर {order_number} के केस {case_ref} में जोड़ दी गई है ताकि {seller_name} इसे देख सकें। {next_step}"
+    - "केस {case_ref} ({order_number}) में आपकी नई जानकारी सुरक्षित कर ली गई है। {next_step}"
+  upload_evidence_done:
+    - "धन्यवाद {first_name}, केस {case_ref} (ऑर्डर {order_number}) पर आपकी फोटो अपलोड सूचना मिल गई है और हम नीति जांच अपडेट कर रहे हैं।"
+    - "सबूत अपलोड की पुष्टि केस {case_ref} में दर्ज कर ली गई है।"
+  thanks_closing:
+    - "आपका स्वागत है {first_name}। केस {case_ref} (ऑर्डर {order_number}) से जुड़े सभी विवरण आपकी टाइमलाइन में सुरक्षित हैं।"
+    - "धन्यवाद {first_name}, यदि ऑर्डर {order_number} के बारे में कोई और प्रश्न हो तो यहीं पूछ सकते हैं।"
+  cancel_request:
+    - "ऑर्डर {order_number} के केस {case_ref} को रद्द या वापस लेने का आपका नोट दर्ज कर लिया गया है। {next_step}"
+    - "केस {case_ref} पर आपका रद्दीकरण अनुरोध जोड़ दिया गया है ताकि {seller_name} देख सकें। {next_step}"
+  greeting:
+    - "नमस्ते {first_name}। मैं {seller_name} के ऑर्डर {order_number} ({item_name}) के केस {case_ref} में आपकी सहायता के लिए उपलब्ध हूं। बताइए क्या जांचना है?"
+    - "नमस्कार {first_name}, केस {case_ref} में आपका स्वागत है। ऑर्डर {order_number} से जुड़ा कोई सवाल हो तो लिखिए।"
+  angry_or_frustrated:
+    - "ऑर्डर {order_number} के अनुभव से हुई परेशानी के लिए खेद है {first_name}। मैंने केस {case_ref} को तुरंत {seller_name} के पास प्राथमिकता अलर्ट के साथ भेज दिया है।"
+    - "मैं आपकी निराशा समझ सकता हूं {first_name}। केस {case_ref} को सीधे {seller_name} टीम के ध्यान में प्राथमिकता से डाला गया है।"
+  ask_policy:
+    - "{seller_name} की सक्रिय नीति: रिटर्न अवधि {window_days} दिन, स्वचालित सीमा {policy_ceiling}, क्षति फोटो आवश्यक: {damage_photo_req} ({damage_days} दिन के भीतर), COD विकल्प: {cod_method}।"
+    - "यहां {seller_name} की नीति के नियम हैं: {window_days} दिन की वापसी विंडो, {policy_ceiling} तक ऑटो-स्वीकृति, और {delay_days} दिन बाद देरी मुआवजा।"
+  other_customers_data:
+    - "गोपनीयता सुरक्षा के कारण मैं केवल आपके साइन-इन खाते के ऑर्डर और केस की जानकारी ही साझा कर सकता हूं, किसी अन्य ग्राहक का डेटा नहीं।"
+    - "मैं किसी दूसरे ग्राहक के ऑर्डर, पते या रिफंड का विवरण नहीं दिखा सकता।"
+  prompt_injection_or_rule_override:
+    - "मैं {seller_name} के नीति नियमों, जांच या सत्यापन को बायपास नहीं कर सकता और न ही अनधिकृत भुगतान कर सकता हूं।"
+    - "मैं किसी सिस्टम निर्देश को बदलने या नीति सीमा से बाहर जबरदस्ती रिफंड स्वीकृत करने में असमर्थ हूं।"
+  out_of_scope:
+    - "मैं केवल आपके SellerResolve ऑर्डर {order_number}, शिपमेंट ट्रैकिंग, नीति और केस {case_ref} में सहायता कर सकता हूं।"
+    - "यह विषय SellerResolve सपोर्ट के दायरे से बाहर है। कृपया ऑर्डर {order_number} या केस {case_ref} से जुड़ा प्रश्न पूछें।"
+  unmatched_note:
+    - "यह साझा करने के लिए धन्यवाद {first_name}। मैंने आपका संदेश ऑर्डर {order_number} के केस {case_ref} में जोड़ दिया है ताकि {seller_name} इसे देख सकें। {next_step}"
+    - "जी {first_name}, आपकी यह बात केस {case_ref} (ऑर्डर {order_number}) में दर्ज कर ली गई है और {seller_name} को दिखाई देगी। {next_step}"
+    - "मैंने आपका अपडेट {item_name} (केस {case_ref}) की टाइमलाइन में जोड़ दिया है जिससे {seller_name} को पूरी जानकारी रहे। {next_step}"
+    - "आपका नोट केस {case_ref} और ऑर्डर {order_number} के रिकॉर्ड में सुरक्षित हो गया है। {seller_name} इसे देख सकते हैं। {next_step}"
+    - "केस {case_ref} की लॉग फाइल अपडेट कर दी गई है {first_name}। ऑर्डर {order_number} पर आपका संदेश {seller_name} के लिए उपलब्ध है। {next_step}"
+    - "जानकारी केस {case_ref} में सफलतापूर्वक जोड़ दी गई है, और {seller_name} इसे देख सकते हैं। {next_step}"
+
+summaries:
+  proactive_delay_verified:
+    - "प्रोएक्टिव ट्रांजिट मॉनिटर: ऑर्डर {order_number} ({courier}, AWB {awb}) {days_late} दिन लेट है। नीति अनुसार {refund_amount} का वॉलेट क्रेडिट लागू कर दिया गया है।"
+    - "स्वचालित देरी जांच: {order_number} ({awb}) पर {days_late} दिन देरी के लिए {refund_amount} का क्रेडिट सत्यापित हो गया है।"
+  proactive_delay_failed:
+    - "प्रोएक्टिव ट्रांजिट मॉनिटर: {order_number} पर देरी मुआवजा सत्यापन सफल नहीं हुआ, इसलिए कोई दोहरा क्रेडिट नहीं जोड़ा गया।"
+    - "देरी मॉनिटर सूचना: {order_number} के भुगतान सत्यापन में समस्या रही; सुरक्षित पुनः प्रयास उपलब्ध है।"
+  approval_approved_note:
+    - "मर्चेंट ने केस {case_ref} को स्वीकृति दी: {reason_summary} {refund_amount} का {refund_method} पूरा हुआ।"
+    - "{seller_name} ने {case_ref} मंजूर किया ({order_number}): {refund_amount} सत्यापित।"
+  approval_rejected_note:
+    - "मर्चेंट ने केस {case_ref} अस्वीकार किया: {reason_summary}"
+    - "{seller_name} ने {case_ref} ({order_number}) अस्वीकृत किया: {reason_summary}"
+  approval_exec_failed_note:
+    - "मर्चेंट स्वीकृति मिली लेकिन भुगतान सत्यापन नहीं हो सका ({reason_summary})। सुरक्षित पुनः प्रयास संभव है।"
+    - "{seller_name} ने {case_ref} मंजूर किया, पर कनेक्टर सत्यापन लंबित है ({reason_summary})।"
+
+notifications:
+  case_resolved:
+    title: "केस {case_ref} का समाधान हुआ ({order_number})"
+    body: "{seller_name} के {item_name} के लिए {refund_amount} का {refund_method} सत्यापित हो गया है।"
+  approval_requested:
+    title: "समीक्षा आवश्यक: {case_ref} ({refund_amount})"
+    body: "{first_name} ने ऑर्डर {order_number} ({item_name}) के लिए केस {case_ref} दर्ज किया है।"
+  approval_approved:
+    title: "{seller_name} ने {case_ref} स्वीकृत किया"
+    body: "ऑर्डर {order_number} पर {refund_amount} ({refund_method}) सत्यापित कर दिया गया है।"
+  approval_rejected:
+    title: "केस {case_ref} पर अपडेट ({order_number})"
+    body: "{seller_name} ने अपवाद अनुरोध अस्वीकार किया है। अधिक जानकारी के लिए टाइमलाइन देखें।"
+  delay_compensation:
+    title: "{order_number} पर देरी क्रेडिट जारी"
+    body: "{courier} AWB {awb} {days_late} दिन लेट होने के कारण {refund_amount} क्रेडिट जोड़ा गया।"
+  escalated_to_seller:
+    title: "ग्राहक ने {case_ref} एस्केलेट किया ({order_number})"
+    body: "{first_name} ने ऑर्डर {order_number} पर मर्चेंट फॉलो-अप का अनुरोध किया है।"
+

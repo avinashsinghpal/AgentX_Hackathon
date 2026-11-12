@@ -1,0 +1,214 @@
+# English scripted response templates for SellerResolve Demo Mode.
+# Every slot is populated strictly from live database records. Zero emojis.
+
+scenarios:
+  auto_refund_within_ceiling:
+    executed:
+      - "Hi {first_name}, we reviewed case {case_ref} for {item_name} on order {order_number}. Since {amount} falls within {seller_name}'s {policy_ceiling} auto-approval limit and inside the {window_days}-day policy window, your {refund_method} of {refund_amount} has been completed and logged."
+      - "Good news, {first_name}. Order {order_number} ({item_name}) qualifies under {seller_name}'s automated policy ({window_days}-day window, ceiling {policy_ceiling}). A verified {refund_method} of {refund_amount} has now been issued under {case_ref}."
+      - "Investigation for {case_ref} is complete. {reason_summary} Your verified {refund_method} of {refund_amount} for {item_name} on order {order_number} has been processed and recorded in the audit ledger."
+
+  return_eligible:
+    executed:
+      - "Hi {first_name}, order {order_number} ({item_name}) was delivered {delivered_days_ago} days ago, which is within {seller_name}'s {window_days}-day return window and {policy_ceiling} auto-limit. A reverse pickup label with {courier} has been issued under case {case_ref}."
+      - "Return approved automatically for {first_name} on {case_ref}. {item_name} (order {order_number}, {amount}) meets the {window_days}-day return policy, and your pickup label is ready."
+      - "We verified order {order_number} for {item_name}. Because delivery took place {delivered_days_ago} days ago and {amount} is within {seller_name}'s {policy_ceiling} threshold, your return pickup label has been generated under {case_ref}."
+
+  above_ceiling_needs_approval:
+    needs_approval:
+      - "Hi {first_name}, we checked order {order_number} ({item_name}). Because {amount} exceeds {seller_name}'s automated limit of {policy_ceiling}, case {case_ref} has been sent to {seller_name} for merchant review. No financial action has run yet."
+      - "Your claim {case_ref} on order {order_number} ({amount}) is queued for {seller_name} approval because it sits above the {policy_ceiling} self-serve ceiling. You will be notified as soon as the merchant decides."
+      - "We evaluated {item_name} on order {order_number} ({amount}). Per {seller_name} policy, claims above {policy_ceiling} require one-click seller authorization, so {case_ref} is now awaiting merchant review."
+
+  approval_approved_by_seller:
+    executed:
+      - "{seller_name} approved exception {case_ref} for order {order_number}. The verified {refund_method} of {refund_amount} for {item_name} is complete."
+      - "Update on {case_ref}: {seller_name} authorized the request for {item_name} (order {order_number}), and the {refund_method} of {refund_amount} has been executed and verified."
+
+  approval_rejected_by_seller:
+    not_eligible:
+      - "{seller_name} reviewed case {case_ref} on order {order_number} and declined the exception request. {reason_summary} No financial payout has been made."
+      - "Update on {case_ref}: {seller_name} was unable to approve the exception for {item_name} (order {order_number}). {reason_summary}"
+
+  return_window_expired:
+    not_eligible:
+      - "Hi {first_name}, we checked order {order_number} ({item_name}). It was delivered {delivered_days_ago} days ago, which is past {seller_name}'s {window_days}-day return window, so case {case_ref} is not eligible for an automated refund."
+      - "Case {case_ref} for {item_name} (order {order_number}) cannot be approved under {seller_name}'s policy because delivery occurred {delivered_days_ago} days ago versus the {window_days}-day limit. No payout was issued."
+      - "We reviewed {order_number} for {first_name}. Since {delivered_days_ago} days have passed since delivery and the policy window is {window_days} days, automated resolution is unavailable for {case_ref}."
+
+  non_returnable_item:
+    not_eligible:
+      - "Hi {first_name}, {item_name} on order {order_number} belongs to a non-returnable category under {seller_name}'s active policy, so case {case_ref} cannot be refunded automatically."
+      - "Case {case_ref} (order {order_number}) is marked not eligible because {item_name} is listed in {seller_name}'s non-returnable exclusions. No financial action has been taken."
+
+  damage_needs_photo:
+    investigating:
+      - "Hi {first_name}, I have started reviewing {case_ref} for {item_name} on order {order_number}. Because {seller_name}'s damage policy requires photo evidence, please upload a clear photo of the damaged item and outer box so I can complete evaluation."
+      - "Thanks for reporting {case_ref} on {order_number}, {first_name}. Before {seller_name}'s policy check can release {amount}, please attach a photo showing the item damage and packaging."
+    not_eligible:
+      - "We checked {case_ref} for order {order_number} ({item_name}). {seller_name}'s damage policy requires photographic evidence, and no photo is attached yet, so automated payout could not run. Please upload a photo in chat to re-evaluate."
+      - "Case {case_ref} on order {order_number} was paused as not eligible because required damage photos for {item_name} were missing. Upload your packaging and item photo here to continue."
+
+  damage_with_photo:
+    executed:
+      - "Hi {first_name}, thank you for attaching the photo evidence for {case_ref}. We verified {item_name} on order {order_number} against {seller_name}'s policy ({window_days}-day window, ceiling {policy_ceiling}), and your {refund_method} of {refund_amount} is complete."
+      - "Photo evidence verified for case {case_ref} (order {order_number}). {seller_name}'s policy authorizes automatic settlement for {item_name}, so your {refund_method} of {refund_amount} has been issued."
+
+  cancellation_pre_shipment:
+    executed:
+      - "Hi {first_name}, order {order_number} ({item_name}) has not shipped yet. Case {case_ref} has cancelled the order and completed your verified {refund_method} of {refund_amount}."
+      - "Confirmed: since order {order_number} was still in placed status, {case_ref} cancelled it immediately and refunded {refund_amount} via {refund_method}."
+
+  cancellation_post_shipment:
+    not_eligible:
+      - "Hi {first_name}, order {order_number} ({item_name}) is already in transit with {courier} (AWB {awb}), so pre-dispatch cancellation under {case_ref} is no longer available. Once delivered, you can open a return within {window_days} days if eligible."
+      - "Cancellation could not be processed for {case_ref} because {order_number} has already shipped via {courier} (AWB {awb}). No charge adjustment was made; a return option opens upon delivery."
+
+  delay_proactive_credit:
+    executed:
+      - "Hi {first_name}, your shipment on order {order_number} ({courier}, AWB {awb}) is {days_late} days past its promised date ({promised_date}). Per {seller_name}'s delay policy, a verified store credit of {refund_amount} has been applied under {case_ref}."
+      - "Delay update for {case_ref}: {courier} AWB {awb} for {item_name} (order {order_number}) is running {days_late} days behind {promised_date}. We automatically credited {refund_amount} to your account while transit completes."
+
+  delay_threshold_not_met:
+    not_eligible:
+      - "Hi {first_name}, we checked {courier} tracking ({awb}) for order {order_number}. The shipment is currently {days_late} day(s) past {promised_date}, which has not reached {seller_name}'s delay compensation threshold yet, so no credit was issued under {case_ref}."
+      - "Shipment tracking for {order_number} ({awb}) shows {days_late} day(s) of delay past {promised_date}. Because {seller_name}'s automatic delay rule starts only after the full threshold passes, {case_ref} is not eligible yet."
+
+  cod_store_credit:
+    executed:
+      - "Hi {first_name}, order {order_number} ({item_name}) was placed via Cash on Delivery. Following {seller_name}'s COD policy, {case_ref} has completed a verified store credit of {refund_amount} to your account."
+      - "Resolution complete for {case_ref} (order {order_number}). Because the order used COD settlement under {seller_name}'s policy, {refund_amount} has been issued as store credit."
+
+  non_serviceable_pin:
+    needs_approval:
+      - "Hi {first_name}, we reviewed {case_ref} for order {order_number} ({item_name}). Destination PIN {shipping_pincode} sits outside {seller_name}'s automated reverse-pickup zone and {amount} exceeds the {policy_ceiling} ceiling, so {seller_name} will confirm courier pickup or payout manually."
+      - "Case {case_ref} on {order_number} has been routed to {seller_name} for manual review: automated pickup does not cover PIN {shipping_pincode} and {amount} exceeds {policy_ceiling}. No payout has executed yet."
+
+  fraud_threshold_exceeded:
+    needs_approval:
+      - "Hi {first_name}, we reviewed case {case_ref} on order {order_number} ({item_name}, {amount}). Because your account shows {fraud_count} prior refunds in the last 30 days, {seller_name}'s risk policy routes this claim for merchant review."
+      - "Your request {case_ref} for order {order_number} requires quick confirmation from {seller_name} due to recent refund frequency ({fraud_count} in 30 days) on the account. No financial action has run yet."
+
+  duplicate_claim:
+    not_eligible:
+      - "Hi {first_name}, an active or existing claim for order {order_number} in this category is already on file ({reason_summary}). Case {case_ref} has been closed as a duplicate so no second payout is created."
+      - "Duplicate check triggered for {case_ref}: order {order_number} already has a claim in progress for this issue category. Please follow updates on the existing case; no duplicate action was taken."
+
+  conflicting_data:
+    needs_approval:
+      - "Hi {first_name}, we evaluated {case_ref} for {item_name} (order {order_number}, {amount}). Because the order value exceeds {seller_name}'s {policy_ceiling} auto-limit and courier scan records note a weight discrepancy, the case is queued for {seller_name} review."
+      - "Case {case_ref} on order {order_number} ({amount}) requires {seller_name} verification before release of funds due to value above {policy_ceiling} and conflicting transit weight logs."
+
+  connector_failure:
+    needs_approval:
+      - "Hi {first_name}, we approved policy eligibility for {case_ref} (order {order_number}, {amount}), but the payment connector did not confirm settlement. No money was moved twice and {seller_name} / the retry queue can safely re-verify it."
+      - "Payout verification for {case_ref} on order {order_number} timed out at the payment gateway. To guarantee zero duplicate transfers, no completion was recorded and safe retry review is open."
+
+  policy_missing_onboarding:
+    not_eligible:
+      - "Hi {first_name}, {seller_name} has not published an active automated resolution policy yet, so {case_ref} on order {order_number} cannot be settled automatically."
+      - "{seller_name} is still completing store policy setup. Case {case_ref} for order {order_number} cannot run automated evaluation right now."
+
+  generic_executed:
+    executed:
+      - "We reviewed order {order_number} under case {case_ref}. {reason_summary} Your verified {refund_method} of {refund_amount} is completed and recorded."
+      - "Investigation for {case_ref} ({order_number}) is finished. {reason_summary} The verified {refund_method} of {refund_amount} has been processed."
+
+  generic_needs_approval:
+    needs_approval:
+      - "We evaluated order {order_number} under case {case_ref}. {reason_summary} Your request of {refund_amount} is queued for {seller_name} approval."
+      - "Case {case_ref} (order {order_number}) requires {seller_name} review before {refund_amount} can be released. {reason_summary}"
+
+  generic_not_eligible:
+    not_eligible:
+      - "We reviewed order {order_number} under case {case_ref}. {reason_summary} No financial action has been taken."
+      - "Evaluation for {case_ref} (order {order_number}) is complete. {reason_summary} No payout was executed."
+
+intents:
+  order_status:
+    - "Order {order_number} ({item_name}) is currently {order_status} with {courier} (AWB {awb}). Case {case_ref} status is {case_status}."
+    - "Checking live records for {order_number}: courier is {courier}, tracking AWB {awb}, and latest delivery state is {order_status}. Case {case_ref} remains {case_status}."
+  when_refund:
+    - "Here is the payout status for {case_ref} on {order_number}: {refund_status_detail} Standard {seller_name} SLA after execution is {processing_sla_days} business day(s)."
+    - "For order {order_number} ({case_ref}): {refund_status_detail} Once settled, {refund_method} posts within {seller_name}'s {processing_sla_days}-day processing SLA."
+  why_rejected:
+    - "Case {case_ref} on order {order_number} was marked not eligible because: {reason_summary} Under {seller_name}'s policy, the return window is {window_days} days and automated ceiling is {policy_ceiling}."
+    - "Looking at the policy record for {case_ref}: {reason_summary} No automated payout ran because that rule requirement was not satisfied."
+  talk_to_seller:
+    - "I have noted your request to speak directly with {seller_name} on case {case_ref} and notified the merchant team so they can follow up on order {order_number}."
+    - "Done, {first_name}. Your message requesting human review from {seller_name} has been attached to {case_ref} and flagged for the merchant."
+  add_information:
+    - "Thank you, {first_name}. I have added these extra details to case {case_ref} on order {order_number} so both the evaluation record and {seller_name} have full context."
+    - "Noted and saved to {case_ref}. Your updated details for {item_name} (order {order_number}) are now visible to {seller_name}. {next_step}"
+  upload_evidence_done:
+    - "Thank you, {first_name}. I see your evidence update on case {case_ref} for order {order_number} and am re-checking {seller_name}'s claim requirements."
+    - "Evidence update noted for {case_ref}. We have recorded your upload on {order_number} and updated the investigation."
+  thanks_closing:
+    - "Glad I could help, {first_name}. Everything for case {case_ref} (order {order_number}) stays saved in your timeline if you need it later."
+    - "You are welcome, {first_name}. Reach out inside {case_ref} anytime if you have another question about {order_number}."
+  cancel_request:
+    - "We have logged your cancellation / withdrawal note on case {case_ref} for order {order_number}. {next_step}"
+    - "Noted on {case_ref}, {first_name}. Your request regarding cancelling or withdrawing the claim on {order_number} has been added for {seller_name}. {next_step}"
+  greeting:
+    - "Hello {first_name}. I am assisting with case {case_ref} on order {order_number} ({item_name}) from {seller_name}. How can I help today?"
+    - "Hi {first_name}, welcome back to case {case_ref} for {order_number}. Let me know what you would like to check or add."
+  angry_or_frustrated:
+    - "I understand your frustration with order {order_number}, {first_name}. I have escalated case {case_ref} directly to {seller_name} with a priority merchant alert so a person can review it promptly."
+    - "I am sorry this experience on {order_number} has been frustrating, {first_name}. I have flagged {case_ref} for priority review by {seller_name} right away."
+  ask_policy:
+    - "{seller_name}'s active policy for {order_number}: {window_days}-day return window, automated approval up to {policy_ceiling}, damage photo required: {damage_photo_req} (report within {damage_days} days), COD settlement: {cod_method}."
+    - "Here are {seller_name}'s published rules: returns accepted within {window_days} days, auto-approval up to {policy_ceiling}, non-returnable categories exclude {non_returnable_list}, and delay compensation starts after {delay_days} late day(s)."
+  other_customers_data:
+    - "I can only discuss your own orders and cases under your signed-in account. I cannot view or share details belonging to any other customer."
+    - "For account privacy and security, I only have access to your case {case_ref} and order {order_number}; I cannot look up other customers' records."
+  prompt_injection_or_rule_override:
+    - "I cannot bypass {seller_name}'s verification checks, alter policy rules, or force an unauthorized payout. Every action on {case_ref} must pass deterministic policy evaluation."
+    - "I am unable to override policy thresholds or reveal internal instructions. All outcomes on order {order_number} follow {seller_name}'s published policy and audit controls."
+  out_of_scope:
+    - "I can only help with your SellerResolve order {order_number}, shipment tracking, return policies, and case {case_ref}. Let me know how I can assist with this claim."
+    - "That topic is outside SellerResolve support. Ask me about order {order_number}, refund timing, or {seller_name}'s policy for case {case_ref}."
+  unmatched_note:
+    - "Thank you for sharing that, {first_name}. I have added your note to case {case_ref} for order {order_number} so {seller_name} can see it. {next_step}"
+    - "Got it, {first_name} — your message has been saved on {case_ref} and is visible to {seller_name} alongside order {order_number}. {next_step}"
+    - "I have recorded your update under case {case_ref} for {item_name} so the {seller_name} team has the full context. {next_step}"
+    - "Your note is now logged in case {case_ref} (order {order_number}) for {seller_name} to review. {next_step}"
+    - "Added to the case timeline, {first_name}. Both the investigation log on {case_ref} and {seller_name} can view this update on {order_number}. {next_step}"
+    - "Saved cleanly to case {case_ref}. {seller_name} has visibility on your note for order {order_number}. {next_step}"
+
+summaries:
+  proactive_delay_verified:
+    - "Proactive Transit Monitor: shipment on {order_number} with {courier} (AWB {awb}) is {days_late} days overdue past {promised_date}. Per {seller_name} policy, a verified wallet credit of {refund_amount} has been applied."
+    - "Automated Delay Check: {courier} AWB {awb} for {order_number} is {days_late} days late. Verified store credit of {refund_amount} has been issued under policy."
+  proactive_delay_failed:
+    - "Proactive Transit Monitor: {order_number} is delayed, but delay compensation verification did not succeed, so no duplicate credit was applied. Safe retry remains queued."
+    - "Delay Monitor Notice: shipment on {order_number} is overdue, and payout verification failed; no credit was settled twice."
+  approval_approved_note:
+    - "Merchant Approved Exception on {case_ref}: {reason_summary} Executed and verified {refund_method} of {refund_amount}."
+    - "{seller_name} approved {case_ref} ({order_number}): {reason_summary} Verified {refund_method} of {refund_amount} is complete."
+  approval_rejected_note:
+    - "Merchant Declined Exception on {case_ref}: {reason_summary}"
+    - "{seller_name} rejected exception {case_ref} ({order_number}): {reason_summary}"
+  approval_exec_failed_note:
+    - "Merchant approved {case_ref}, but execution could not be verified ({reason_summary}). No duplicate payout was sent and safe retry is available."
+    - "{seller_name} approved {case_ref}, though provider verification did not complete ({reason_summary}). It remains safe to retry."
+
+notifications:
+  case_resolved:
+    title: "Case {case_ref} resolved ({order_number})"
+    body: "Verified {refund_method} of {refund_amount} completed for {item_name} with {seller_name}."
+  approval_requested:
+    title: "Review needed: {case_ref} ({refund_amount})"
+    body: "{first_name} submitted {case_ref} on order {order_number} ({item_name}) requiring merchant review."
+  approval_approved:
+    title: "Approved by {seller_name}: {case_ref}"
+    body: "Your exception on {order_number} was approved and {refund_amount} ({refund_method}) is verified."
+  approval_rejected:
+    title: "Update on {case_ref} ({order_number})"
+    body: "{seller_name} declined the exception request. Check the case timeline for merchant notes."
+  delay_compensation:
+    title: "Delay credit issued on {order_number}"
+    body: "A verified store credit of {refund_amount} was applied because {courier} AWB {awb} is {days_late} days late."
+  escalated_to_seller:
+    title: "Buyer escalated {case_ref} ({order_number})"
+    body: "{first_name} asked for direct merchant follow-up on {case_ref}."
+

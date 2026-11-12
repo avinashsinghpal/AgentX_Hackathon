@@ -21,14 +21,22 @@ from app.core.config import settings
 from app.core.logging import logger
 from app.db.session import SessionLocal
 from app.demo import message_source as _demo_message_source
+from app.demo.language import normalize_language
+from app.demo.library import is_scripted_mode
+from app.demo.responder import build_case_slots
+from app.demo.summarizer import ScriptedSummarizer
 from app.models.action import Action
+from app.models.buyer import Buyer
 from app.models.case import Case, CaseMessage
 from app.models.order import Order
+from app.models.seller import Seller
 from app.models.session import SessionModel
 from app.models.shipment import Shipment
+from app.schemas.policy import default_policy
 from app.services.actions.service import ActionService
 from app.services.approvals import ApprovalService
 from app.services.audit import AuditLogService
+from app.services.notifications import create_notification
 from app.services.policy.evaluator import PolicyEvaluationService
 from app.services.policy.result import Decision
 
@@ -177,15 +185,34 @@ def run_delay_monitor_cycle(
                 },
             )
             if not case.messages:
+                seller_rec = db.query(Seller).filter(Seller.id == order.seller_id).first()
+                buyer_rec = (
+                    db.query(Buyer).filter(Buyer.id == case.buyer_id).first()
+                    if case.buyer_id
+                    else None
+                )
+                fail_text = (
+                    ScriptedSummarizer.compose_proactive_delay_message(
+                        order=order,
+                        shipment=shipment,
+                        seller=seller_rec,
+                        days_late=days_late,
+                        compensation_minor=run.action.amount_minor,
+                        verified=False,
+                        language=normalize_language(getattr(buyer_rec, "preferred_language", "en")),
+                    )
+                    if is_scripted_mode()
+                    else (
+                        "Proactive Transit Monitor: your shipment is delayed. The delay "
+                        "compensation could not be verified, so no credit was applied. "
+                        "The compensation will be retried, and it cannot be duplicated."
+                    )
+                )
                 db.add(
                     CaseMessage(
                         case_id=case.id,
                         sender_role="agent",
-                        message=(
-                            "Proactive Transit Monitor: your shipment is delayed. The delay "
-                            "compensation could not be verified, so no credit was applied. "
-                            "The compensation will be retried, and it cannot be duplicated."
-                        ),
+                        message=fail_text,
                         decision_badge="needs_approval",
                         source=_demo_message_source(),
                     )
@@ -199,17 +226,37 @@ def run_delay_monitor_cycle(
             continue
 
         compensation_major = (run.action.amount_minor or 0) / 100.0
+        seller_rec = db.query(Seller).filter(Seller.id == order.seller_id).first()
+        buyer_rec = (
+            db.query(Buyer).filter(Buyer.id == case.buyer_id).first()
+            if case.buyer_id
+            else None
+        )
+        buyer_lang = normalize_language(getattr(buyer_rec, "preferred_language", "en"))
+        delay_text = (
+            ScriptedSummarizer.compose_proactive_delay_message(
+                order=order,
+                shipment=shipment,
+                seller=seller_rec,
+                days_late=days_late,
+                compensation_minor=run.action.amount_minor,
+                verified=True,
+                language=buyer_lang,
+            )
+            if is_scripted_mode()
+            else (
+                f"Proactive Transit Monitor: your shipment with {shipment.courier_partner} "
+                f"(AWB: {shipment.tracking_number}) is currently {days_late} days overdue "
+                "beyond the promised delivery date. In accordance with the merchant policy, "
+                f"a wallet credit of {order.currency} {compensation_major:.2f} has been "
+                "applied to your account while we expedite courier delivery."
+            )
+        )
         db.add(
             CaseMessage(
                 case_id=case.id,
                 sender_role="agent",
-                message=(
-                    f"Proactive Transit Monitor: your shipment with {shipment.courier_partner} "
-                    f"(AWB: {shipment.tracking_number}) is currently {days_late} days overdue "
-                    "beyond the promised delivery date. In accordance with the merchant policy, "
-                    f"a wallet credit of {order.currency} {compensation_major:.2f} has been "
-                    "applied to your account while we expedite courier delivery."
-                ),
+                message=delay_text,
                 tool_calls=[
                     {
                         "tool_name": "proactive_delay_monitor",
@@ -229,6 +276,37 @@ def run_delay_monitor_cycle(
                 source=_demo_message_source(),
             )
         )
+        if buyer_rec is not None and buyer_rec.user_id:
+            slots = build_case_slots(
+                case=case,
+                order=order,
+                seller=seller_rec,
+                shipment=shipment,
+                buyer=buyer_rec,
+                policy=default_policy(order.currency),
+                refund_minor=run.action.amount_minor,
+                language=buyer_lang,
+            )
+            if is_scripted_mode():
+                n_title, n_body = ScriptedSummarizer.compose_notification(
+                    event_type="delay_compensation",
+                    slots=slots,
+                    language=buyer_lang,
+                )
+            else:
+                n_title = f"Delay credit issued on {order.order_number}"
+                n_body = f"Verified store credit of {slots['refund_amount']} applied."
+            create_notification(
+                db,
+                user_id=buyer_rec.user_id,
+                seller_id=order.seller_id,
+                case_id=case.id,
+                event_type="delay_compensation",
+                title=n_title,
+                body=n_body,
+                source=_demo_message_source(),
+                commit=False,
+            )
         db.commit()
 
         AuditLogService.log_action(

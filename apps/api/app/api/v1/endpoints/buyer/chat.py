@@ -9,9 +9,17 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentBuyer, DbSession
 from app.core.config import settings
 from app.core.limiter import get_user_or_ip, limiter
+from app.demo.library import is_scripted_mode
+from app.demo.responder import ScriptedResponder
 from app.models.case import Case, CaseMessage
+from app.models.order import Order
+from app.models.seller import Seller
+from app.models.shipment import Shipment
 from app.schemas.buyer import CaseMessageItem
 from app.services.agent.orchestrator import ResolutionOrchestrator
+from app.services.audit import AuditLogService
+from app.services.llm.client import get_llm_client
+from app.services.notifications import notify_escalation_to_seller
 from app.services.resolution import ResolutionService
 
 router = APIRouter(prefix="/cases", tags=["Resolution Chat & Streaming"])
@@ -38,13 +46,123 @@ async def send_chat_message(
         )
 
     # 1. Save customer message turn
+    prior_buyer_messages = [
+        m.message
+        for m in db.query(CaseMessage)
+        .filter(CaseMessage.case_id == case.id, CaseMessage.sender_role == "buyer")
+        .order_by(CaseMessage.created_at.asc())
+        .all()
+    ]
+    turn_index = db.query(CaseMessage).filter(CaseMessage.case_id == case.id).count()
+    cleaned_text = data.message.strip()
+
     buyer_msg = CaseMessage(
         case_id=case.id,
         sender_role="buyer",
-        message=data.message.strip(),
+        message=cleaned_text,
     )
     db.add(buyer_msg)
     db.commit()
+
+    # 1b. In Scripted Demo Mode, apply deterministic intent routing while still
+    #     preserving real policy evaluation on open/investigating substantive turns.
+    if is_scripted_mode():
+        order = db.query(Order).filter(Order.id == case.order_id).first()
+        seller = db.query(Seller).filter(Seller.id == case.seller_id).first()
+        shipment = (
+            db.query(Shipment)
+            .filter(Shipment.order_id == case.order_id)
+            .order_by(Shipment.created_at.desc())
+            .first()
+        )
+        llm_client = get_llm_client()
+        responder = llm_client if isinstance(llm_client, ScriptedResponder) else ScriptedResponder()
+        if order is not None:
+            reply_text, match, _lang = await responder.compose_chat_followup(
+                db,
+                case=case,
+                order=order,
+                seller=seller,
+                buyer=buyer,
+                shipment=shipment,
+                user_text=cleaned_text,
+                turn_index=turn_index + 1,
+                prior_buyer_messages=prior_buyer_messages,
+            )
+
+            always_conversational = {
+                "prompt_injection_or_rule_override",
+                "other_customers_data",
+                "out_of_scope",
+                "talk_to_seller",
+                "angry_or_frustrated",
+                "greeting",
+                "order_status",
+                "when_refund",
+                "why_rejected",
+                "ask_policy",
+                "thanks_closing",
+            }
+            should_handle_as_followup = (
+                match.intent in always_conversational
+                or case.status not in {"investigating", "open"}
+            )
+            if should_handle_as_followup:
+                if match.intent == "prompt_injection_or_rule_override":
+                    AuditLogService.log_action(
+                        db=db,
+                        action="chat.guardrail_refusal",
+                        actor_role="buyer",
+                        actor_id=buyer.user_id,
+                        seller_id=case.seller_id,
+                        case_id=case.id,
+                        payload={"intent": match.intent, "matched_rule": match.matched_rule},
+                        commit=False,
+                    )
+                elif match.intent in {"talk_to_seller", "angry_or_frustrated"}:
+                    notify_escalation_to_seller(
+                        db,
+                        case=case,
+                        order=order,
+                        seller=seller,
+                        buyer=buyer,
+                        commit=False,
+                    )
+                    AuditLogService.log_action(
+                        db=db,
+                        action="chat.escalated_to_seller",
+                        actor_role="buyer",
+                        actor_id=buyer.user_id,
+                        seller_id=case.seller_id,
+                        case_id=case.id,
+                        payload={"intent": match.intent},
+                        commit=False,
+                    )
+
+                badge_map = {
+                    "resolved": "executed",
+                    "pending_approval": "needs_approval",
+                    "rejected": "not_eligible",
+                }
+                followup_msg = CaseMessage(
+                    case_id=case.id,
+                    sender_role="agent",
+                    message=reply_text,
+                    decision_badge=badge_map.get(case.status, "investigating"),
+                    source="scripted",
+                )
+                db.add(followup_msg)
+                db.commit()
+                db.refresh(followup_msg)
+                return CaseMessageItem(
+                    id=followup_msg.id,
+                    sender_role=followup_msg.sender_role,
+                    message=followup_msg.message,
+                    tool_calls=followup_msg.tool_calls,
+                    decision_badge=followup_msg.decision_badge,
+                    source=getattr(followup_msg, "source", "scripted"),
+                    created_at=followup_msg.created_at.isoformat(),
+                )
 
     # 2. If the case is still open/investigating, re-run LLM triage to decide
     #    whether we now have enough info or need another clarifying question.

@@ -12,12 +12,15 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.demo import message_source as _demo_message_source
+from app.demo.library import is_scripted_mode
+from app.demo.summarizer import ScriptedSummarizer
 from app.models.case import ApprovalRequest, Case, CaseMessage
 from app.models.order import Order
 from app.models.policy_evaluation import PolicyEvaluation
 from app.models.seller import Seller
 from app.services.actions.service import ActionRun, ActionService
 from app.services.audit import AuditLogService
+from app.services.notifications import notify_approval_decision
 from app.services.policy.result import Decision, EvaluationResult
 
 DEFAULT_APPROVAL_TTL_HOURS = 72
@@ -277,9 +280,20 @@ class ApprovalService:
                 "approval_id": approval.id,
             }
 
-            message = f"Merchant Rejected Exception: {approval.reason}"
-            if seller_notes:
-                message += f"\nMerchant Note: {seller_notes}"
+            if is_scripted_mode():
+                message = ScriptedSummarizer.compose_approval_note(
+                    summary_key="approval_rejected_note",
+                    case=case,
+                    order=order,
+                    seller=seller,
+                    reason_summary=seller_notes or approval.reason,
+                    refund_method=requested_action_type(approval),
+                    amount_minor=resolve_requested_amount_minor(approval, order),
+                )
+            else:
+                message = f"Merchant Rejected Exception: {approval.reason}"
+                if seller_notes:
+                    message += f"\nMerchant Note: {seller_notes}"
             db.add(
                 CaseMessage(
                     case_id=case.id,
@@ -288,6 +302,16 @@ class ApprovalService:
                     decision_badge="not_eligible",
                     source=_demo_message_source(),
                 )
+            )
+            notify_approval_decision(
+                db,
+                case=case,
+                order=order,
+                seller=seller,
+                decision="rejected",
+                amount_minor=resolve_requested_amount_minor(approval, order),
+                refund_method=requested_action_type(approval),
+                commit=False,
             )
 
             AuditLogService.log_action(
@@ -353,12 +377,24 @@ class ApprovalService:
         db.refresh(case)
 
         if run.executed:
-            message = (
-                f"Merchant Approved Exception: {approval.reason}\n"
-                f"Executed and verified {action_type.replace('_', ' ')} of "
-                f"{approval.currency or order.currency} "
-                f"{resolve_requested_amount_minor(approval, order) / 100:.2f}."
-            )
+            req_minor = resolve_requested_amount_minor(approval, order)
+            if is_scripted_mode():
+                message = ScriptedSummarizer.compose_approval_note(
+                    summary_key="approval_approved_note",
+                    case=case,
+                    order=order,
+                    seller=seller,
+                    reason_summary=seller_notes or approval.reason,
+                    refund_method=action_type,
+                    amount_minor=req_minor,
+                )
+            else:
+                message = (
+                    f"Merchant Approved Exception: {approval.reason}\n"
+                    f"Executed and verified {action_type.replace('_', ' ')} of "
+                    f"{approval.currency or order.currency} "
+                    f"{req_minor / 100:.2f}."
+                )
             db.add(
                 CaseMessage(
                     case_id=case.id,
@@ -368,17 +404,41 @@ class ApprovalService:
                     source=_demo_message_source(),
                 )
             )
+            notify_approval_decision(
+                db,
+                case=case,
+                order=order,
+                seller=seller,
+                decision="approved",
+                amount_minor=req_minor,
+                refund_method=action_type,
+                commit=False,
+            )
         else:
             case.status = "pending_approval"
+            req_minor = resolve_requested_amount_minor(approval, order)
+            fail_msg = (
+                ScriptedSummarizer.compose_approval_note(
+                    summary_key="approval_exec_failed_note",
+                    case=case,
+                    order=order,
+                    seller=seller,
+                    reason_summary=run.reason or run.status,
+                    refund_method=action_type,
+                    amount_minor=req_minor,
+                )
+                if is_scripted_mode()
+                else (
+                    f"Merchant Approved Exception: {approval.reason}\n"
+                    f"Execution could not be verified ({run.reason or run.status}). "
+                    "The action was not completed and can be retried safely."
+                )
+            )
             db.add(
                 CaseMessage(
                     case_id=case.id,
                     sender_role="seller",
-                    message=(
-                        f"Merchant Approved Exception: {approval.reason}\n"
-                        f"Execution could not be verified ({run.reason or run.status}). "
-                        "The action was not completed and can be retried safely."
-                    ),
+                    message=fail_msg,
                     decision_badge="needs_approval",
                     source=_demo_message_source(),
                 )

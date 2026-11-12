@@ -24,6 +24,7 @@ from app.services.actions.service import ActionRun, ActionService
 from app.services.approvals import ApprovalService
 from app.services.audit import AuditLogService
 from app.services.llm.client import LLMClient, LLMMessage, get_llm_client
+from app.services.notifications import notify_case_outcome
 from app.services.policy.evaluator import CaseEvaluation, PolicyEvaluationService
 from app.services.policy.result import Decision, EvaluationResult
 
@@ -178,6 +179,38 @@ class ResolutionService:
             .order_by(CaseMessage.created_at.asc())
             .all()
         )
+
+        triage_fn = getattr(self.llm, "compose_triage_question", None)
+        if callable(triage_fn):
+            already_asked_triage = any(
+                m.sender_role == "agent" and m.decision_badge == "investigating"
+                for m in prior_messages
+            )
+            buyer_msgs = [m.message for m in prior_messages if m.sender_role == "buyer"]
+            if (
+                (case.issue_category or "").strip().lower() == "damaged"
+                and not (case.evidence_urls or [])
+                and not already_asked_triage
+            ):
+                question = str(
+                    triage_fn(
+                        investigation,
+                        turn_index=len(prior_messages),
+                        db=db,
+                        prior_buyer_messages=buyer_msgs,
+                    )
+                ).strip()
+                return TriageOutcome(
+                    ready=False,
+                    question=question,
+                    reasoning="Damage claims require photo evidence before evaluation.",
+                )
+            return TriageOutcome(
+                ready=True,
+                question=None,
+                reasoning="Sufficient order and complaint details are present for policy evaluation.",
+            )
+
         history_lines: list[str] = []
         for m in prior_messages:
             role_label = "Buyer" if m.sender_role == "buyer" else "Agent"
@@ -526,10 +559,11 @@ listed here.
         decision: DecisionOutcome,
         *,
         turn_index: int = 0,
+        db: Session | None = None,
     ) -> str:
         compose_fn = getattr(self.llm, "compose_resolution_reply", None)
         if callable(compose_fn):
-            return str(compose_fn(investigation, decision, turn_index=turn_index)).strip()
+            return str(compose_fn(investigation, decision, turn_index=turn_index, db=db)).strip()
 
         messages = self.build_messages(investigation, decision)
         try:
@@ -562,7 +596,7 @@ listed here.
             db, investigation, now=now, actor_role=actor_role, actor_id=actor_id
         )
         turn_index = db.query(CaseMessage).filter(CaseMessage.case_id == case_id).count()
-        explanation = await self.explain(investigation, decision, turn_index=turn_index)
+        explanation = await self.explain(investigation, decision, turn_index=turn_index, db=db)
 
         message: CaseMessage | None = None
         if persist_message:
@@ -575,6 +609,17 @@ listed here.
                 source=self._message_source(),
             )
             db.add(message)
+            notify_case_outcome(
+                db,
+                case=investigation.case,
+                order=investigation.order,
+                seller=investigation.seller,
+                badge=decision.badge,
+                evaluation=decision.evaluation,
+                approval=decision.approval,
+                shipment=investigation.shipment,
+                commit=False,
+            )
             db.commit()
             db.refresh(message)
 
@@ -617,7 +662,7 @@ listed here.
         compose_fn = getattr(self.llm, "compose_resolution_reply", None)
         full_text = ""
         if callable(compose_fn):
-            full_text = str(compose_fn(investigation, decision, turn_index=turn_index)).strip()
+            full_text = str(compose_fn(investigation, decision, turn_index=turn_index, db=db)).strip()
             for word in full_text.split(" "):
                 if word:
                     yield {"event": "agent_token", "data": {"token": word + " "}}
@@ -645,6 +690,17 @@ listed here.
             source=self._message_source(),
         )
         db.add(message)
+        notify_case_outcome(
+            db,
+            case=investigation.case,
+            order=investigation.order,
+            seller=investigation.seller,
+            badge=decision.badge,
+            evaluation=decision.evaluation,
+            approval=decision.approval,
+            shipment=investigation.shipment,
+            commit=False,
+        )
         db.commit()
         db.refresh(message)
 
