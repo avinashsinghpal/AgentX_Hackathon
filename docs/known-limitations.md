@@ -29,3 +29,15 @@ Legacy orders or orders ingested from external store channels that lack an assoc
 
 ### Resolution
 Orders without a recorded `customer_email` must be linked directly by the merchant administrator through the seller customer management dashboard or store synchronization tool.
+
+---
+
+## 3. Demo Mode Localized Copy (`hi.yaml` and `hinglish.yaml`)
+
+### Context
+In Demo Mode (`LLM_PROVIDER=scripted`), Hindi Devanagari (`apps/api/app/demo/responses/hi.yaml`) and Roman-script Hinglish (`apps/api/app/demo/responses/hinglish.yaml`) response templates are loaded from YAML alongside `en.yaml` to cover all 50 scenario, intent, summary, and notification keys.
+
+### Limitation
+All `en.yaml`, `hi.yaml`, and `hinglish.yaml` templates pass automated structural, slot, zero-emoji, and routing tests, and every seeded/scripted agent reply is recorded transparently with `source = "scripted"`. However, native bilingual human copy review is still pending for phrasing nuance in `hi.yaml` and `hinglish.yaml` (marked `"needs native review"`).
+
+

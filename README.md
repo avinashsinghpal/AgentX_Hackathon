@@ -190,8 +190,28 @@ Visit:
 - **Landing Page:** `http://localhost:3000`
 - **Public Seller Directory:** `http://localhost:3000/sellers`
 - **Seller Console:** `http://localhost:3000/seller/dashboard`
-- **Autonomous Resolution Room Demo:** `http://localhost:3000/buyer/cases/CAS-1001`
+- **Demo Account Sign-In (`DEMO_MODE=true`):** `http://localhost:3000/login`
 - **Backend Swagger Docs (Dev only):** `http://localhost:8000/docs`
+
+### Running in Demo Mode (INR Seed + Scripted Prose)
+
+```powershell
+# 1. Seed / reset the fictional INR demo dataset (8 stores, 13 buyers, 30 orders, 11 cases)
+.\run.ps1 demo-reset
+.\run.ps1 demo-check
+
+# 2. Start FastAPI backend with scripted wording + live pipeline (terminal 1)
+cd apps/api
+$env:DEMO_MODE="true"; $env:LLM_PROVIDER="scripted"; $env:DEMO_PACING_SCALE="1.0"
+.venv\Scripts\python -m uvicorn app.main:app --port 8000
+
+# 3. Start Next.js frontend with NEXT_PUBLIC_DEMO_MODE=true (terminal 2)
+cd apps/web
+$env:NEXT_PUBLIC_DEMO_MODE="true"
+pnpm run build; pnpm run start
+```
+
+See [Demo Mode Architecture & Safety](docs/demo-mode.md) and [Demo Walkthrough Script](docs/demo-walkthrough.md) for what runs live versus what is scripted.
 
 ---
 
@@ -200,6 +220,9 @@ Visit:
 - [System Architecture Specification](docs/architecture.md)
 - [REST API Reference](docs/API.md)
 - [Database Schema & Entity Relationships](docs/database-schema.md)
+- [Demo Mode Architecture & Safety](docs/demo-mode.md)
+- [Demo Walkthrough Script](docs/demo-walkthrough.md)
+- [Known Limitations](docs/known-limitations.md)
 - [Database Refactor Plan](docs/database-refactor-plan.md)
 - [Database Refactor Final Report](docs/database-refactor-report.md)
 - [Policy Engine Schema](docs/policy-schema.md)
