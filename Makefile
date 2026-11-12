@@ -1,4 +1,4 @@
-.PHONY: dev test lint build seed e2e checks db-up db-migrate db-check
+.PHONY: dev test lint build seed demo-seed demo-reset demo-check e2e checks db-up db-migrate db-check
 
 dev:
 	@echo "Starting development servers..."
@@ -19,6 +19,15 @@ build:
 seed:
 	@echo "Seeding demo data..."
 	@powershell -ExecutionPolicy Bypass -File ./run.ps1 seed
+
+demo-seed:
+	@powershell -ExecutionPolicy Bypass -File ./run.ps1 demo-seed
+
+demo-reset:
+	@powershell -ExecutionPolicy Bypass -File ./run.ps1 demo-reset
+
+demo-check:
+	@powershell -ExecutionPolicy Bypass -File ./run.ps1 demo-check
 
 e2e:
 	@echo "Running E2E tests..."

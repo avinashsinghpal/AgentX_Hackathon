@@ -125,8 +125,8 @@ def seed_demo_orders(
                 }
             ],
             shipment_status="delivered",
-            courier="Delhivery",
-            tracking="DEL100192837",
+            courier="SwiftParcel Logistics",
+            tracking="SWP100192837",
             delivered_days_ago=3,
         ),
         DemoScenario(
@@ -146,8 +146,8 @@ def seed_demo_orders(
                 }
             ],
             shipment_status="delivered",
-            courier="Bluedart",
-            tracking="BLU200281726",
+            courier="Deccan Express",
+            tracking="DEC200281726",
             delivered_days_ago=14,
         ),
         DemoScenario(
@@ -167,8 +167,8 @@ def seed_demo_orders(
                 }
             ],
             shipment_status="delivered",
-            courier="Shadowfax",
-            tracking="SHD300394857",
+            courier="GatiLine Courier",
+            tracking="GTL300394857",
             delivered_days_ago=2,
         ),
         DemoScenario(
@@ -188,8 +188,8 @@ def seed_demo_orders(
                 }
             ],
             shipment_status="delayed",
-            courier="Delhivery",
-            tracking="DEL400492831",
+            courier="SwiftParcel Logistics",
+            tracking="SWP400492831",
             promised_days_ago=3,
         ),
     ]
@@ -231,7 +231,6 @@ def seed_demo_orders(
                 "city": "Bengaluru",
                 "state": "Karnataka",
                 "pincode": "560103",
-                "phone": "+91 98765 43210",
             },
             items=sc.items,
         )

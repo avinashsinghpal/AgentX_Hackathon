@@ -41,7 +41,28 @@ switch ($Target) {
     "seed" {
         Write-Host "Seeding demo records..." -ForegroundColor Cyan
         Set-Location apps/api
-        .venv/Scripts/python.exe -m app.db.seed
+        $env:DEMO_MODE = "true"
+        .venv/Scripts/python.exe ../../scripts/seed_demo.py
+        Set-Location ../..
+    }
+    "demo-seed" {
+        Write-Host "Seeding INR demo dataset..." -ForegroundColor Cyan
+        Set-Location apps/api
+        $env:DEMO_MODE = "true"
+        .venv/Scripts/python.exe ../../scripts/seed_demo.py
+        Set-Location ../..
+    }
+    "demo-reset" {
+        Write-Host "Resetting and re-seeding INR demo dataset..." -ForegroundColor Cyan
+        Set-Location apps/api
+        $env:DEMO_MODE = "true"
+        .venv/Scripts/python.exe ../../scripts/seed_demo.py --reset
+        Set-Location ../..
+    }
+    "demo-check" {
+        Write-Host "Verifying demo dataset and audit chains..." -ForegroundColor Cyan
+        Set-Location apps/api
+        .venv/Scripts/python.exe ../../scripts/seed_demo.py --check
         Set-Location ../..
     }
     "db-up" {
@@ -69,7 +90,7 @@ switch ($Target) {
         Set-Location ../..
     }
     Default {
-        Write-Host "Unknown target: $Target. Available targets: dev, lint, test, build, seed, e2e, db-up, db-migrate, db-check" -ForegroundColor Red
+        Write-Host "Unknown target: $Target. Available targets: dev, lint, test, build, seed, demo-seed, demo-reset, demo-check, e2e, db-up, db-migrate, db-check" -ForegroundColor Red
         Exit 1
     }
 }
