@@ -21,6 +21,7 @@ from app.services.agent.orchestrator import ResolutionOrchestrator
 from app.services.audit import AuditLogService
 from app.services.evidence import attach_case_evidence, case_evidence_ids
 from app.services.orders import order_items_payload
+from app.services.resolution import ResolutionService
 
 router = APIRouter(prefix="/cases", tags=["Buyer Cases"])
 
@@ -126,12 +127,38 @@ async def create_case(
 
     # Immediately evaluate the complaint against the merchant's active policy
     # and generate the resolution agent response (Gemini).
+    # LLM triage first: decide if we have enough info or need a clarifying question.
     try:
-        orchestrator = ResolutionOrchestrator(db=db)
-        await orchestrator.process_case_resolution(case_id=new_case.id)
+        service = ResolutionService()
+        triage = await service.triage_case(db, new_case.id)
+
+        if triage.ready:
+            # Enough info — run full policy evaluation + Gemini explanation.
+            orchestrator = ResolutionOrchestrator(db=db)
+            await orchestrator.process_case_resolution(case_id=new_case.id)
+        else:
+            # Missing critical info — post a clarifying question and stay in
+            # "investigating" status so the buyer can answer in the chat room.
+            question_msg = CaseMessage(
+                case_id=new_case.id,
+                sender_role="agent",
+                message=triage.question,
+                tool_calls=[
+                    {
+                        "tool_name": "triage_complaint",
+                        "tool_args": {"category": data.issue_category},
+                        "outcome": f"Need more info: {triage.reasoning}",
+                        "timestamp": now.isoformat(),
+                    }
+                ],
+                decision_badge="investigating",
+            )
+            db.add(question_msg)
+            db.commit()
+
         db.refresh(new_case)
     except Exception:
-        logger.exception("Initial auto-resolution failed for case %s; recording fallback ack.", new_case.id)
+        logger.exception("Initial triage/resolution failed for case %s; recording fallback ack.", new_case.id)
         db.rollback()
         seller_fallback = db.query(Seller).filter(Seller.id == order.seller_id).first()
         fallback_ack = CaseMessage(

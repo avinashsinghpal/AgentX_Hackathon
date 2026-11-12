@@ -7,6 +7,8 @@ duplicated per transport.
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -55,6 +57,15 @@ class DecisionOutcome:
     approval: ApprovalRequest | None
     action_run: ActionRun | None
     steps: list[dict[str, Any]]
+
+
+@dataclass
+class TriageOutcome:
+    """Result of an LLM triage call that decides readiness to run policy evaluation."""
+
+    ready: bool
+    question: str | None  # Only set when ready=False
+    reasoning: str
 
 
 @dataclass
@@ -146,6 +157,148 @@ class ResolutionService:
         ]
 
         return Investigation(case=case, order=order, seller=seller, shipment=shipment, steps=steps)
+
+    # ------------------------------------------------------------------- triage
+    async def triage_case(self, db: Session, case_id: str) -> TriageOutcome:
+        """Ask the LLM whether we have enough information to run policy evaluation.
+
+        Returns TriageOutcome(ready=True) if Gemini determines the complaint is
+        clear enough to decide immediately.  Returns TriageOutcome(ready=False,
+        question=...) when the agent needs to ask the buyer a clarifying question
+        before running the deterministic policy engine.
+        """
+        investigation = self.investigate(db, case_id)
+        case = investigation.case
+        order = investigation.order
+
+        # Build the full chat history so the LLM has context from previous turns.
+        prior_messages = (
+            db.query(CaseMessage)
+            .filter(CaseMessage.case_id == case_id)
+            .order_by(CaseMessage.created_at.asc())
+            .all()
+        )
+        history_lines: list[str] = []
+        for m in prior_messages:
+            role_label = "Buyer" if m.sender_role == "buyer" else "Agent"
+            history_lines.append(f"{role_label}: {m.message}")
+        conversation_block = "\n".join(history_lines) if history_lines else "(none)"
+
+        # Summarise the known order/shipment facts for context.
+        delivery_date_str = (
+            investigation.shipment.actual_delivery_date.isoformat()
+            if investigation.shipment and investigation.shipment.actual_delivery_date
+            else "unknown"
+        )
+        shipment_status = (
+            investigation.shipment.status if investigation.shipment else "no_shipment"
+        )
+        order_amount = f"{order.currency} {_money(order.total_amount)}"
+
+        # Category-specific requirements the LLM should know about.
+        category_hints: dict[str, str] = {
+            "damaged": (
+                "Damage claims require: (1) photographic evidence of the damage and outer "
+                "packaging, (2) the damage must have been reported within 2 days of delivery."
+            ),
+            "defective": (
+                "Defective product claims benefit from a description of the exact defect "
+                "and, where possible, a photo or video demonstrating the fault."
+            ),
+            "wrong_item": (
+                "Wrong item claims require confirmation of what was ordered versus what "
+                "was received, and ideally a photo of the received item."
+            ),
+            "missing_item": (
+                "Missing item claims should specify which item(s) are missing from the "
+                "package, particularly for multi-item orders."
+            ),
+            "return": (
+                "Return requests are straightforward if the item is within the return "
+                "window and not a non-returnable category."
+            ),
+            "delay": (
+                "Delay claims can be evaluated automatically from the shipment tracking "
+                "record; no additional buyer information is typically needed."
+            ),
+            "cancellation": (
+                "Cancellation is straightforward if the order has not yet shipped; "
+                "no additional buyer information is typically needed."
+            ),
+        }
+        category = case.issue_category or "unknown"
+        category_requirement = category_hints.get(
+            category,
+            "Evaluate whether the buyer's narrative provides enough detail to make a decision.",
+        )
+
+        triage_prompt = f"""You are the triage agent for SellerResolve, an autonomous dispute resolution platform.
+
+Your sole job is to decide whether we have ENOUGH INFORMATION to run a deterministic policy evaluation right now, or whether we need to ask the buyer one more clarifying question first.
+
+== COMPLAINT DETAILS ==
+Issue category: {category}
+Customer narrative: "{case.customer_narrative}"
+Order number: {order.order_number}
+Order amount: {order_amount}
+Order status: {order.order_status}
+Delivery date: {delivery_date_str}
+Shipment status: {shipment_status}
+Evidence submitted: {len(case.evidence_urls or [])} file(s)
+
+== CONVERSATION HISTORY ==
+{conversation_block}
+
+== POLICY REQUIREMENTS FOR THIS CATEGORY ==
+{category_requirement}
+
+== YOUR TASK ==
+Decide: do we have enough information RIGHT NOW to evaluate the claim?
+
+Respond with ONLY valid JSON in this exact schema:
+{{
+  "decision": "ready" | "need_more_info",
+  "question": "<single concise question to ask the buyer, only when decision is need_more_info, otherwise null>",
+  "reasoning": "<one sentence explaining your decision>"
+}}
+
+Rules:
+- "ready" means: the complaint narrative + evidence is sufficient to run the policy rules.
+- "need_more_info" means: a critical piece of information is missing that would change the outcome.
+- Ask at most ONE question per turn. Make it specific and actionable.
+- If the buyer has already answered a previous clarifying question, lean toward "ready" unless something critical is still missing.
+- For delay and cancellation categories, almost always say "ready" because those are evaluated from system data.
+- Do NOT ask for information that is already present in the conversation history.
+- Zero emojis in your response."""
+
+        messages = [
+            LLMMessage(role="system", content="You are a JSON-only triage agent. Output only valid JSON."),
+            LLMMessage(role="user", content=triage_prompt),
+        ]
+
+        try:
+            response = await self.llm.generate_response(messages, temperature=0.0)
+            raw = (response.text or "").strip()
+            # Strip markdown code fences if present.
+            raw = re.sub(r"^```(?:json)?\s*", "", raw)
+            raw = re.sub(r"\s*```$", "", raw)
+            parsed = json.loads(raw)
+            decision = parsed.get("decision", "ready")
+            question = parsed.get("question") or None
+            reasoning = parsed.get("reasoning", "")
+
+            if decision == "need_more_info" and question:
+                return TriageOutcome(ready=False, question=question, reasoning=reasoning)
+            return TriageOutcome(ready=True, question=None, reasoning=reasoning)
+
+        except Exception:
+            # If triage fails for any reason (network, parse error, etc.),
+            # default to "ready" so the user always gets a resolution response.
+            return TriageOutcome(
+                ready=True,
+                question=None,
+                reasoning="Triage unavailable; proceeding with policy evaluation.",
+            )
 
     # --------------------------------------------------------------------- decide
     def decide(

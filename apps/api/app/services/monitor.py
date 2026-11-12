@@ -12,6 +12,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from apscheduler.executors.asyncio import AsyncIOExecutor
+from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.orm import Session
 
@@ -259,7 +261,12 @@ def run_delay_monitor_cycle(
 
 
 # Background scheduler instance
-scheduler = AsyncIOScheduler()
+scheduler = AsyncIOScheduler(
+    executors={
+        "default": AsyncIOExecutor(),
+        "threadpool": ThreadPoolExecutor(max_workers=2),
+    }
+)
 
 
 def scheduled_monitor_tick() -> None:
@@ -301,12 +308,19 @@ def start_proactive_monitor() -> None:
             "interval",
             seconds=60,
             id="proactive_delay_monitor",
+            # Run in a thread so the sync DB work never blocks the async event loop.
+            executor="threadpool",
+            max_instances=1,
+            coalesce=True,
         )
         scheduler.add_job(
             purge_expired_sessions,
             "interval",
             hours=1,
             id="purge_expired_sessions",
+            executor="threadpool",
+            max_instances=1,
+            coalesce=True,
         )
         scheduler.start()
         logger.info(

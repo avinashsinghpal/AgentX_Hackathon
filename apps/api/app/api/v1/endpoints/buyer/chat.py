@@ -1,5 +1,6 @@
 import json
 from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
@@ -11,6 +12,7 @@ from app.core.limiter import get_user_or_ip, limiter
 from app.models.case import Case, CaseMessage
 from app.schemas.buyer import CaseMessageItem
 from app.services.agent.orchestrator import ResolutionOrchestrator
+from app.services.resolution import ResolutionService
 
 router = APIRouter(prefix="/cases", tags=["Resolution Chat & Streaming"])
 
@@ -44,7 +46,44 @@ async def send_chat_message(
     db.add(buyer_msg)
     db.commit()
 
-    # 2. Run Orchestrator
+    # 2. If the case is still open/investigating, re-run LLM triage to decide
+    #    whether we now have enough info or need another clarifying question.
+    if case.status in {"investigating", "open"}:
+        service = ResolutionService()
+        triage = await service.triage_case(db, case.id)
+
+        if not triage.ready:
+            # Still missing info — persist the follow-up question and return it.
+            now_iso = datetime.now(UTC).isoformat()
+            question_msg = CaseMessage(
+                case_id=case.id,
+                sender_role="agent",
+                message=triage.question,
+                tool_calls=[
+                    {
+                        "tool_name": "triage_complaint",
+                        "tool_args": {"category": case.issue_category},
+                        "outcome": f"Need more info: {triage.reasoning}",
+                        "timestamp": now_iso,
+                    }
+                ],
+                decision_badge="investigating",
+            )
+            db.add(question_msg)
+            db.commit()
+            db.refresh(question_msg)
+            return CaseMessageItem(
+                id=question_msg.id,
+                sender_role=question_msg.sender_role,
+                message=question_msg.message,
+                tool_calls=question_msg.tool_calls,
+                decision_badge=question_msg.decision_badge,
+                created_at=question_msg.created_at.isoformat(),
+            )
+
+        # Triage says ready — fall through to full policy evaluation below.
+
+    # 3. Run full orchestrator (policy evaluation + Gemini explanation).
     orchestrator = ResolutionOrchestrator(db=db)
     agent_msg = await orchestrator.process_case_resolution(case_id=case.id)
 

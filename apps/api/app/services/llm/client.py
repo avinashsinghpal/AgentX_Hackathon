@@ -78,6 +78,55 @@ class FakeLLMClient(LLMClient):
     ) -> LLMResponse:
         facts = messages[-1].content if messages else ""
 
+        # Detect triage calls by their JSON-schema instruction in the prompt.
+        if '"decision": "ready" | "need_more_info"' in facts:
+            return self._triage_response(facts)
+
+        return self._explanation_response(facts)
+
+    def _triage_response(self, facts: str) -> LLMResponse:
+        """Return a deterministic triage decision for tests.
+
+        Rules (mirrors what the real Gemini prompt instructs):
+        - Delay / cancellation: always ready.
+        - Damaged with 0 evidence files: need_more_info, ask for photo.
+        - Everything else: ready.
+        """
+        import json as _json
+
+        category_match = re.search(r"Issue category:\s*(\S+)", facts)
+        category = category_match.group(1).strip() if category_match else ""
+        evidence_match = re.search(r"Evidence submitted:\s*(\d+)", facts)
+        evidence_count = int(evidence_match.group(1)) if evidence_match else 0
+        already_asked = "Agent:" in facts
+
+        if category in {"delay", "cancellation"} or already_asked:
+            payload = {
+                "decision": "ready",
+                "question": None,
+                "reasoning": "Sufficient context available to evaluate policy.",
+            }
+        elif category == "damaged" and evidence_count == 0:
+            payload = {
+                "decision": "need_more_info",
+                "question": (
+                    "To process your damage claim I need photographic evidence. "
+                    "Could you please describe the damage in detail and confirm "
+                    "whether you can upload photos of the outer packaging and the "
+                    "damaged item? You can attach them when you reply."
+                ),
+                "reasoning": "Damage claim requires photographic evidence; none submitted.",
+            }
+        else:
+            payload = {
+                "decision": "ready",
+                "question": None,
+                "reasoning": "Sufficient information available to evaluate the claim.",
+            }
+
+        return LLMResponse(text=_json.dumps(payload))
+
+    def _explanation_response(self, facts: str) -> LLMResponse:
         def field(label: str) -> str:
             match = re.search(rf"^- {re.escape(label)}: (.+)$", facts, re.MULTILINE)
             return match.group(1).strip() if match else ""
