@@ -1,14 +1,17 @@
 from datetime import UTC, datetime, timedelta
 import hashlib
 import secrets
-from typing import Any
+from typing import Any, Literal
 import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser, get_token_from_request
 from app.core.config import settings
+from app.demo.dataset.personas import DEMO_BUYERS, DEMO_SELLERS, list_demo_personas
+from app.demo.library import is_demo_mode_active
 from app.core.limiter import (
     check_failed_login_limit,
     clear_failed_logins,
@@ -407,6 +410,156 @@ def get_current_user_profile(
             profile["buyer"] = {
                 "id": buyer.id,
                 "phone": buyer.phone,
+                "preferred_language": getattr(buyer, "preferred_language", "en"),
                 "default_shipping_address": buyer.default_shipping_address,
             }
     return profile
+
+
+class DemoLoginRequest(BaseModel):
+    email: str
+    role: Literal["buyer", "seller"]
+
+
+@router.get("/mode")
+def get_auth_mode() -> dict[str, Any]:
+    active = is_demo_mode_active()
+    return {
+        "demo_mode": active,
+        "llm_provider": settings.LLM_PROVIDER if active else "live",
+    }
+
+
+@router.get("/demo-personas")
+def get_demo_personas(db: DbSession) -> dict[str, Any]:
+    if not is_demo_mode_active():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo mode is disabled.",
+        )
+
+    catalog = list_demo_personas()
+    seller_by_email = {
+        u.email.lower(): s
+        for u, s in db.query(User, Seller).join(Seller, Seller.user_id == User.id).all()
+    }
+    buyer_by_email = {
+        u.email.lower(): b
+        for u, b in db.query(User, Buyer).join(Buyer, Buyer.user_id == User.id).all()
+    }
+
+    sellers_out: list[dict[str, Any]] = []
+    for item in catalog["sellers"]:
+        s_row = seller_by_email.get(item["email"].lower())
+        if s_row is None:
+            continue
+        sellers_out.append(
+            {
+                **item,
+                "seller_id": s_row.id,
+                "status": s_row.status,
+                "onboarding_step": s_row.onboarding_step,
+            }
+        )
+
+    buyers_out: list[dict[str, Any]] = []
+    for item in catalog["buyers"]:
+        b_row = buyer_by_email.get(item["email"].lower())
+        if b_row is None:
+            continue
+        buyers_out.append(
+            {
+                **item,
+                "buyer_id": b_row.id,
+                "preferred_language": getattr(b_row, "preferred_language", item["preferred_language"]),
+            }
+        )
+
+    return {
+        "demo_mode": True,
+        "sellers": sellers_out,
+        "buyers": buyers_out,
+    }
+
+
+@router.post("/demo-login", response_model=AuthResponse)
+@limiter.limit(settings.RATE_LIMIT_LOGIN_IP)
+def demo_login(
+    request: Request,
+    data: DemoLoginRequest,
+    db: DbSession,
+    response: Response,
+) -> AuthResponse:
+    if not is_demo_mode_active():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo login is disabled outside demo mode.",
+        )
+
+    normalized_email = data.email.lower().strip()
+    allowed_emails = (
+        {b.email.lower() for b in DEMO_BUYERS}
+        if data.role == "buyer"
+        else {s.email.lower() for s in DEMO_SELLERS}
+    )
+    if normalized_email not in allowed_emails:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requested account is not an approved demo persona.",
+        )
+
+    user = (
+        db.query(User)
+        .filter(User.email == normalized_email, User.role == data.role)
+        .first()
+    )
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo account is not seeded in the database.",
+        )
+
+    client_ip = get_client_ip(request)
+    user_agent = request.headers.get("user-agent")
+    session_token, csrf_token = _create_user_session(
+        db, response, user.id, ip=client_ip, user_agent=user_agent
+    )
+
+    tenant_info: dict[str, Any] = {}
+    seller_id: str | None = None
+    if user.role == "seller":
+        seller = db.query(Seller).filter(Seller.user_id == user.id).first()
+        if seller:
+            seller_id = seller.id
+            tenant_info = {
+                "seller_id": seller.id,
+                "store_name": seller.store_name,
+                "status": seller.status,
+            }
+            redirect_uri = (
+                "/seller/dashboard" if seller.status == "active" else "/seller/onboarding"
+            )
+        else:
+            redirect_uri = "/seller/onboarding"
+    else:
+        buyer = db.query(Buyer).filter(Buyer.user_id == user.id).first()
+        if buyer:
+            tenant_info = {"buyer_id": buyer.id}
+        redirect_uri = "/buyer"
+
+    AuditLogService.log_action(
+        db=db,
+        action="auth.demo_login",
+        actor_role=user.role,
+        actor_id=user.id,
+        seller_id=seller_id,
+        payload={"email": user.email, "role": user.role},
+    )
+
+    return AuthResponse(
+        user=UserResponse.model_validate(user),
+        redirect_uri=redirect_uri,
+        csrf_token=csrf_token,
+        token=session_token,
+        tenant_info=tenant_info,
+    )

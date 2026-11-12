@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
+import { formatINR } from "@/lib/format";
 
 interface SellerDirectoryItem {
   id: string;
@@ -249,7 +250,7 @@ export default function BuyerOrdersPage() {
                   </span>
 
                   <span className="font-mono text-xs font-bold text-foreground">
-                    {o.currency} {Number(o.total_amount ?? 0).toFixed(2)}
+                    {formatINR(o.total_amount, o.currency)}
                   </span>
                 </div>
               </div>
@@ -266,7 +267,7 @@ export default function BuyerOrdersPage() {
                       return (
                         <div key={idx} className="flex justify-between text-muted-foreground">
                           <span className="text-foreground">{it.title} &times; {it.quantity || 1}</span>
-                          <span>{o.currency} {Number(itemTotal).toFixed(2)}</span>
+                          <span>{formatINR(itemTotal, o.currency)}</span>
                         </div>
                       );
                     })}

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
+import { formatINR } from "@/lib/format";
 
 interface SellerDirectoryItem {
   id: string;
@@ -22,6 +23,9 @@ interface SellerDirectoryItem {
   auto_approve_max_amount: number;
   shipping_fee_bearer: string;
   orders_count: number;
+  status?: string;
+  accepting_complaints?: boolean;
+  invited?: boolean;
 }
 
 export default function BuyerSellersPage() {
@@ -33,8 +37,8 @@ export default function BuyerSellersPage() {
     try {
       setLoading(true);
       const url = q.trim()
-        ? `/api/v1/sellers/directory?q=${encodeURIComponent(q.trim())}`
-        : "/api/v1/sellers/directory";
+        ? `/api/v1/sellers/directory?include_onboarding=true&q=${encodeURIComponent(q.trim())}`
+        : "/api/v1/sellers/directory?include_onboarding=true";
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
@@ -128,10 +132,27 @@ export default function BuyerSellersPage() {
                   <div className="w-10 h-10 rounded-md border border-border bg-foreground/[0.03] flex items-center justify-center shrink-0">
                     <Store className="w-5 h-5 text-foreground" />
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Verified Policy</span>
-                  </span>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {s.invited && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono border border-border bg-foreground/[0.04] text-foreground">
+                        Invited
+                      </span>
+                    )}
+                    {s.status === "onboarding" ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-amber-500/30 bg-amber-500/10 text-amber-300">
+                        Onboarding
+                      </span>
+                    ) : s.accepting_complaints === false ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-border bg-card text-muted-foreground">
+                        Policy Pending
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Accepting complaints</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -151,7 +172,7 @@ export default function BuyerSellersPage() {
                   </div>
                   <div className="flex items-center justify-between text-muted-foreground">
                     <span>Auto-Approve Refund:</span>
-                    <span className="text-foreground font-medium">Up to &#8377;{Number(s.auto_approve_max_amount ?? 0).toFixed(0)}</span>
+                    <span className="text-foreground font-medium">Up to {formatINR(s.auto_approve_max_amount ?? 0, "INR")}</span>
                   </div>
                   <div className="flex items-center justify-between text-muted-foreground">
                     <span>Reverse Freight:</span>

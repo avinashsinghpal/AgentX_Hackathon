@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingBag, ArrowLeft, ArrowRight, Loader2, Sparkles, AlertCircle } from "lucide-react";
+import { ShoppingBag, ArrowLeft, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
-import { getDemoCredentials, isDemoMode } from "@/lib/demo";
+import { DemoAccountSelector } from "@/components/demo/demo-account-selector";
+import { DemoFooterLabel } from "@/components/demo/demo-footer-label";
 
 export default function BuyerLoginPage() {
   const router = useRouter();
@@ -14,19 +15,6 @@ export default function BuyerLoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [demoEnabled, setDemoEnabled] = useState(false);
-
-  useEffect(() => {
-    setDemoEnabled(isDemoMode());
-  }, []);
-
-  const fillDemo = () => {
-    const creds = getDemoCredentials("buyer");
-    if (!creds) return;
-    setEmail(creds.email);
-    setPassword(creds.password);
-    setError(null);
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,17 +79,6 @@ export default function BuyerLoginPage() {
               <h1 className="text-2xl font-display tracking-tight">Buyer Sign In</h1>
             </div>
           </div>
-          {demoEnabled && (
-            <button
-              type="button"
-              onClick={fillDemo}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono text-[#a78bfa] border border-[#a78bfa]/30 rounded hover:bg-[#a78bfa]/10 transition-colors"
-              title="Auto-fill verified demo buyer credentials"
-            >
-              <Sparkles className="w-3 h-3" />
-              Demo
-            </button>
-          )}
         </div>
 
         <p className="text-xs text-muted-foreground mb-6">
@@ -135,15 +112,6 @@ export default function BuyerLoginPage() {
               <label className="text-xs font-mono text-muted-foreground uppercase">
                 Password
               </label>
-              {demoEnabled && (
-                <button
-                  type="button"
-                  onClick={fillDemo}
-                  className="text-[11px] font-mono text-muted-foreground hover:text-foreground"
-                >
-                  Use demo credentials
-                </button>
-              )}
             </div>
             <input
               type="password"
@@ -174,6 +142,8 @@ export default function BuyerLoginPage() {
           </button>
         </form>
 
+        <DemoAccountSelector role="buyer" />
+
         <div className="mt-8 pt-6 border-t border-border flex items-center justify-between text-xs font-mono text-muted-foreground">
           <span>First time here?</span>
           <Link href="/register/buyer" className="hover:text-foreground underline">
@@ -181,6 +151,7 @@ export default function BuyerLoginPage() {
           </Link>
         </div>
       </div>
+      <DemoFooterLabel className="mt-6" />
     </div>
   );
 }

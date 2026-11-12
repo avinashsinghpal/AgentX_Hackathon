@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Store, ShoppingBag, ArrowLeft, ArrowRight } from "lucide-react";
+import { DemoFooterLabel } from "@/components/demo/demo-footer-label";
 
 export const metadata = {
   title: "Sign In | SellerResolve",
@@ -78,6 +79,7 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+      <DemoFooterLabel className="mt-6" />
     </div>
   );
 }

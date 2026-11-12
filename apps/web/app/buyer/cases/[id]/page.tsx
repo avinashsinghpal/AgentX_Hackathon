@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,15 +13,20 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
-  Truck,
-  Package,
-  ShieldCheck,
-  RefreshCw,
-  FileImage,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
 import { apiFetch } from "@/lib/api-client";
-import { isDemoMode } from "@/lib/demo";
+import { formatINR } from "@/lib/format";
+
+interface ToolCallStep {
+  tool_name: string;
+  label?: string;
+  tool_args?: Record<string, unknown>;
+  outcome: string;
+  duration_ms?: number;
+  timestamp?: string;
+}
 
 interface CaseDetail {
   case: {
@@ -52,84 +57,65 @@ interface CaseDetail {
     id: string;
     sender_role: string;
     message: string;
-    tool_calls?: Array<{
-      tool_name: string;
-      tool_args: Record<string, unknown>;
-      outcome: string;
-      timestamp: string;
-    }> | null;
+    tool_calls?: ToolCallStep[] | null;
     decision_badge?: string | null;
+    source?: string | null;
     created_at: string;
   }>;
 }
 
-const DEMO_CASE_DETAIL: CaseDetail = {
-  case: {
-    id: "case-demo-1001",
-    case_number: "CAS-1001",
-    order_number: "ORD-1001",
-    seller_name: "Apex Electronics",
-    issue_category: "return",
-    status: "resolved",
-    decision: "executed",
-    created_at: "2026-11-06T12:00:00Z",
-  },
-  order: {
-    id: "ord-1001",
-    order_number: "ORD-1001",
-    seller_name: "Apex Electronics",
-    total_amount: 45.0,
-    currency: "USD",
-    order_status: "delivered",
-    payment_method: "card",
-    tracking_number: "TRK-9821448",
-    carrier: "BlueDart",
-    delivery_date: "2026-11-01T10:00:00Z",
-  },
-  customer_narrative: "I would like to return the wireless earbuds. The package is unopened and in original condition.",
-  evidence_urls: [],
-  messages: [
-    {
-      id: "msg-1",
-      sender_role: "buyer",
-      message: "I would like to return the wireless earbuds. The package is unopened and in original condition.",
-      created_at: "2026-11-06T12:00:00Z",
-    },
-    {
-      id: "msg-2",
-      sender_role: "agent",
-      message: "I have investigated your order record and verified that your purchase of ORD-1001 ($45.00) was delivered 5 days ago, well within Apex Electronics' 14-day return window. Because the item is in unopened condition and falls within our autonomous return limit, I have authorized your return immediately. A prepaid return shipping label (RET-99214) has been generated.",
-      tool_calls: [
-        {
-          tool_name: "lookup_order",
-          tool_args: { order_id: "ORD-1001" },
-          outcome: "Order status: delivered; Total: $45.00; Delivered: 5 days ago",
-          timestamp: "2026-11-06T12:00:01Z",
-        },
-        {
-          tool_name: "lookup_shipment",
-          tool_args: { order_id: "ORD-1001" },
-          outcome: "Shipment carrier: BlueDart; Tracking: TRK-9821448; Actual delivery confirmed",
-          timestamp: "2026-11-06T12:00:02Z",
-        },
-        {
-          tool_name: "evaluate_policy_rules",
-          tool_args: { category: "return", days_since_delivery: 5, amount: 45.0 },
-          outcome: "Eligibility verified: within 14-day return window; amount <= auto_approve_max ($50.00)",
-          timestamp: "2026-11-06T12:00:03Z",
-        },
-        {
-          tool_name: "execute_and_verify_action",
-          tool_args: { action: "approve_return", case_id: "case-demo-1001" },
-          outcome: "Return label RET-99214 generated; status updated to return_approved",
-          timestamp: "2026-11-06T12:00:04Z",
-        },
-      ],
-      decision_badge: "executed",
-      created_at: "2026-11-06T12:00:05Z",
-    },
-  ],
-};
+interface StreamingState {
+  active: boolean;
+  typing: boolean;
+  steps: ToolCallStep[];
+  badge: string | null;
+  text: string;
+}
+
+async function consumeSseResponse(
+  response: Response,
+  onEvent: (eventName: string, payload: Record<string, unknown>) => void
+) {
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  const processBlock = (rawBlock: string) => {
+    const block = rawBlock.trim();
+    if (!block) return;
+    let eventName = "message";
+    const dataLines: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (dataLines.length === 0) return;
+    try {
+      const parsed = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+      onEvent(eventName, parsed);
+    } catch {
+      // Ignore malformed chunk
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() ?? "";
+    for (const part of parts) {
+      processBlock(part);
+    }
+  }
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+}
 
 export default function CaseRoomPage() {
   const params = useParams();
@@ -140,41 +126,130 @@ export default function CaseRoomPage() {
   const [loading, setLoading] = useState(true);
   const [inputMsg, setInputMsg] = useState("");
   const [sending, setSending] = useState(false);
-  const [expandedInvestigations, setExpandedInvestigations] = useState<Record<string, boolean>>({
-    "msg-2": true,
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [expandedInvestigations, setExpandedInvestigations] = useState<Record<string, boolean>>({});
+  const [streaming, setStreaming] = useState<StreamingState>({
+    active: false,
+    typing: false,
+    steps: [],
+    badge: null,
+    text: "",
   });
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const fetchCaseDetail = React.useCallback(async () => {
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const initialStreamTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+
+  const fetchCaseDetail = useCallback(async () => {
     if (!caseId) return;
     try {
       const res = await fetch(`/api/v1/buyer/cases/${caseId}`);
       if (res.ok) {
-        const data = await res.json();
+        const data = (await res.json()) as CaseDetail;
         setDetail(data);
-      } else if (isDemoMode() && (caseId === "demo" || caseId === "CAS-1001")) {
-        setDetail(DEMO_CASE_DETAIL);
+        const latestAgent = [...(data.messages || [])]
+          .reverse()
+          .find((m) => m.sender_role === "agent" && m.tool_calls && m.tool_calls.length > 0);
+        if (latestAgent) {
+          setExpandedInvestigations((prev) => ({
+            ...prev,
+            [latestAgent.id]: prev[latestAgent.id] ?? true,
+          }));
+        }
       } else {
         toast.error("Failed to load resolution room");
       }
     } catch {
-      if (isDemoMode() && (caseId === "demo" || caseId === "CAS-1001")) {
-        setDetail(DEMO_CASE_DETAIL);
-      } else {
-        toast.error("Network error while connecting to resolution room");
-      }
+      toast.error("Network error while connecting to resolution room");
     } finally {
       setLoading(false);
     }
   }, [caseId]);
 
+  const handleStreamEvent = useCallback(
+    (eventName: string, payload: Record<string, unknown>) => {
+      if (eventName === "typing") {
+        setStreaming((prev) => ({ ...prev, active: true, typing: true }));
+      } else if (eventName === "investigation_step") {
+        const step = payload as unknown as ToolCallStep;
+        setStreaming((prev) => ({
+          ...prev,
+          active: true,
+          typing: false,
+          steps: [...prev.steps, step],
+        }));
+      } else if (eventName === "decision_badge") {
+        const badge = typeof payload.badge === "string" ? payload.badge : null;
+        setStreaming((prev) => ({ ...prev, badge }));
+      } else if (eventName === "agent_token") {
+        const token = typeof payload.token === "string" ? payload.token : "";
+        setStreaming((prev) => ({
+          ...prev,
+          active: true,
+          typing: false,
+          text: prev.text + token,
+        }));
+      }
+    },
+    []
+  );
+
+  const runInitialStream = useCallback(async () => {
+    if (!caseId) return;
+    setSending(true);
+    setStreaming({
+      active: true,
+      typing: true,
+      steps: [],
+      badge: null,
+      text: "",
+    });
+    try {
+      const res = await fetch(`/api/v1/buyer/cases/${caseId}/chat/stream`);
+      if (res.ok) {
+        await consumeSseResponse(res, handleStreamEvent);
+        await fetchCaseDetail();
+      } else {
+        toast.error("Failed to stream initial investigation");
+      }
+    } catch {
+      toast.error("Network error streaming investigation");
+    } finally {
+      setStreaming({ active: false, typing: false, steps: [], badge: null, text: "" });
+      setSending(false);
+      router.replace(`/buyer/cases/${caseId}`);
+    }
+  }, [caseId, fetchCaseDetail, handleStreamEvent, router]);
+
   useEffect(() => {
-    fetchCaseDetail();
+    void fetchCaseDetail();
   }, [fetchCaseDetail]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [detail?.messages]);
+    if (!detail || initialStreamTriggeredRef.current) return;
+    const wantsStream =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("stream") === "1";
+    const hasAgentMsg = detail.messages.some((m) => m.sender_role === "agent");
+    if (wantsStream && !hasAgentMsg) {
+      initialStreamTriggeredRef.current = true;
+      void runInitialStream();
+    }
+  }, [detail, runInitialStream]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }, [detail?.messages, streaming.steps.length, streaming.text, reducedMotion]);
 
   const toggleInvestigation = (msgId: string) => {
     setExpandedInvestigations((prev) => ({
@@ -188,7 +263,6 @@ export default function CaseRoomPage() {
     const text = inputMsg.trim();
     if (!text || sending) return;
 
-    // Optimistic customer turn
     const tempCustomerMsg = {
       id: `temp-${Date.now()}`,
       sender_role: "buyer",
@@ -205,25 +279,32 @@ export default function CaseRoomPage() {
 
     setInputMsg("");
     setSending(true);
+    setStreaming({
+      active: true,
+      typing: true,
+      steps: [],
+      badge: null,
+      text: "",
+    });
 
     try {
-      const res = await apiFetch(`/api/v1/buyer/cases/${caseId}/chat`, {
+      const res = await apiFetch(`/api/v1/buyer/cases/${caseId}/chat/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text }),
       });
 
       if (res.ok) {
-        const agentMsg = await res.json();
-        // Refresh full state to get updated case status/decision
-        fetchCaseDetail();
+        await consumeSseResponse(res, handleStreamEvent);
+        await fetchCaseDetail();
       } else {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         toast.error(err.error?.message || "Failed to deliver message to agent");
       }
     } catch {
       toast.error("Network error delivering message");
     } finally {
+      setStreaming({ active: false, typing: false, steps: [], badge: null, text: "" });
       setSending(false);
     }
   };
@@ -231,9 +312,13 @@ export default function CaseRoomPage() {
   if (loading) {
     return (
       <div className="py-24 text-center space-y-4">
-        <div className="w-8 h-8 border-2 border-foreground border-t-transparent rounded-full animate-spin mx-auto" />
+        <div
+          className={`w-8 h-8 border-2 border-foreground border-t-transparent rounded-full mx-auto ${
+            reducedMotion ? "" : "animate-spin"
+          }`}
+        />
         <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-          Connecting to Autonomous Resolution Room...
+          {reducedMotion ? "Working" : "Connecting to Autonomous Resolution Room..."}
         </p>
       </div>
     );
@@ -245,7 +330,7 @@ export default function CaseRoomPage() {
         <p className="text-sm font-mono text-muted-foreground">Case not found or access denied.</p>
         <Link
           href="/buyer/cases"
-          className="inline-flex h-9 px-5 rounded-full border border-border text-xs font-mono text-foreground hover:bg-foreground/[0.04]"
+          className="inline-flex h-9 px-5 rounded-full border border-border text-xs font-mono text-foreground hover:bg-foreground/[0.04] items-center"
         >
           Back to Cases
         </Link>
@@ -298,7 +383,11 @@ export default function CaseRoomPage() {
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono border border-blue-500/30 bg-blue-500/10 text-blue-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+              <span
+                className={`w-1.5 h-1.5 rounded-full bg-blue-400 ${
+                  reducedMotion ? "" : "animate-pulse"
+                }`}
+              />
               <span>Investigating</span>
             </span>
           )}
@@ -310,12 +399,12 @@ export default function CaseRoomPage() {
         <div>
           <span className="text-muted-foreground block text-[10px] uppercase">Amount</span>
           <span className="text-foreground font-medium">
-            {detail.order.currency} {detail.order.total_amount.toFixed(2)}
+            {formatINR(detail.order.total_amount, detail.order.currency)}
           </span>
         </div>
         <div>
           <span className="text-muted-foreground block text-[10px] uppercase">Courier Partner</span>
-          <span className="text-foreground">{detail.order.carrier || "Delhivery"}</span>
+          <span className="text-foreground">{detail.order.carrier || "MetroCargo Express"}</span>
         </div>
         <div>
           <span className="text-muted-foreground block text-[10px] uppercase">Tracking AWB</span>
@@ -327,7 +416,7 @@ export default function CaseRoomPage() {
           <span className="text-muted-foreground block text-[10px] uppercase">Delivery Date</span>
           <span className="text-foreground">
             {detail.order.delivery_date
-              ? new Date(detail.order.delivery_date).toLocaleDateString()
+              ? new Date(detail.order.delivery_date).toLocaleDateString("en-IN")
               : "In Transit"}
           </span>
         </div>
@@ -382,6 +471,8 @@ export default function CaseRoomPage() {
                           ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                           : msg.decision_badge === "needs_approval"
                           ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                          : msg.decision_badge === "investigating"
+                          ? "border-blue-500/40 bg-blue-500/10 text-blue-300"
                           : "border-destructive/40 bg-destructive/10 text-destructive"
                       }`}
                     >
@@ -390,7 +481,7 @@ export default function CaseRoomPage() {
                   </div>
                 )}
 
-                {/* Collapsible Tool Call Drawer */}
+                {/* Collapsible Investigation Drawer */}
                 {msg.tool_calls && msg.tool_calls.length > 0 && (
                   <div className="pt-2 border-t border-border/50">
                     <button
@@ -399,7 +490,7 @@ export default function CaseRoomPage() {
                       className="w-full flex items-center justify-between text-[11px] text-muted-foreground hover:text-foreground transition-colors"
                     >
                       <span>
-                        Investigation ({msg.tool_calls.length} deterministic tool call
+                        Investigation ({msg.tool_calls.length} verified check
                         {msg.tool_calls.length > 1 ? "s" : ""})
                       </span>
                       {isExpanded ? (
@@ -417,9 +508,14 @@ export default function CaseRoomPage() {
                             className="p-2.5 rounded bg-background border border-border text-[10px] font-mono space-y-1"
                           >
                             <div className="flex items-center justify-between text-emerald-400">
-                              <span className="font-bold">{tc.tool_name}</span>
+                              <span className="font-bold flex items-center gap-1.5">
+                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                <span>{tc.label || tc.tool_name}</span>
+                              </span>
                               <span className="text-muted-foreground">
-                                {tc.timestamp?.slice(11, 19)}
+                                {typeof tc.duration_ms === "number"
+                                  ? `${tc.duration_ms} ms`
+                                  : tc.timestamp?.slice(11, 19)}
                               </span>
                             </div>
                             <div className="text-muted-foreground">
@@ -441,6 +537,92 @@ export default function CaseRoomPage() {
             </div>
           );
         })}
+
+        {/* Live Investigation + Typing + Streaming Agent Bubble */}
+        {streaming.active && (
+          <div className="flex gap-3 text-xs font-mono justify-start" data-testid="streaming-agent-turn">
+            <div className="w-8 h-8 rounded-full border border-border bg-foreground/[0.04] flex items-center justify-center shrink-0">
+              <Bot className="w-4 h-4 text-emerald-400" />
+            </div>
+
+            <div className="max-w-xl w-full rounded-lg p-4 space-y-3 bg-card border border-border text-foreground">
+              <div className="flex items-center justify-between gap-3 text-[10px] text-muted-foreground border-b border-border/40 pb-2">
+                <span className="font-bold uppercase">SellerResolve Autonomous Agent</span>
+                {reducedMotion ? (
+                  <span data-testid="reduced-motion-working">Working</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Spinner className="w-3 h-3" />
+                    <span>Live</span>
+                  </span>
+                )}
+              </div>
+
+              {streaming.typing && !streaming.text && streaming.steps.length === 0 && (
+                <div className="flex items-center gap-2 text-muted-foreground" data-testid="typing-indicator">
+                  {reducedMotion ? (
+                    <span>Working</span>
+                  ) : (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-foreground/70 animate-pulse" />
+                      <span>Agent is reviewing your case...</span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {streaming.steps.length > 0 && (
+                <div className="space-y-2" data-testid="live-investigation-timeline">
+                  <span className="text-[11px] text-muted-foreground block">
+                    Investigation
+                  </span>
+                  {streaming.steps.map((step, idx) => {
+                    const isLastActive =
+                      idx === streaming.steps.length - 1 && !streaming.text && !streaming.badge;
+                    return (
+                      <div
+                        key={`${step.tool_name}-${idx}`}
+                        className="p-2.5 rounded bg-background border border-border text-[10px] font-mono space-y-1"
+                      >
+                        <div className="flex items-center justify-between text-emerald-400">
+                          <span className="font-bold flex items-center gap-1.5">
+                            {isLastActive && !reducedMotion ? (
+                              <Spinner className="w-3 h-3 text-muted-foreground" />
+                            ) : (
+                              <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            )}
+                            <span>{step.label || step.tool_name}</span>
+                          </span>
+                          <span className="text-muted-foreground">
+                            {typeof step.duration_ms === "number" ? `${step.duration_ms} ms` : ""}
+                          </span>
+                        </div>
+                        <div className="text-muted-foreground">
+                          Outcome: <span className="text-foreground">{step.outcome}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {streaming.text && (
+                <p className="leading-relaxed whitespace-pre-wrap" data-testid="streaming-reply-text">
+                  {streaming.text}
+                </p>
+              )}
+
+              {streaming.badge && (
+                <div className="pt-1">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] border border-border bg-foreground/[0.04] font-bold">
+                    Decision: {streaming.badge.replace(/_/g, " ").toUpperCase()}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         <div ref={messagesEndRef} />
       </div>
 
@@ -459,7 +641,7 @@ export default function CaseRoomPage() {
           disabled={sending || !inputMsg.trim()}
           className="h-11 px-6 rounded-full bg-foreground text-background text-xs font-mono font-medium hover:opacity-90 transition-opacity flex items-center gap-2 disabled:opacity-50"
         >
-          <span>{sending ? "Processing..." : "Send"}</span>
+          <span>{sending ? (reducedMotion ? "Working" : "Processing...") : "Send"}</span>
           <Send className="w-3.5 h-3.5" />
         </button>
       </form>

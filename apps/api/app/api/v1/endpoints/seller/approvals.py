@@ -4,6 +4,8 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentSeller, DbSession
+from app.demo.responder import _count_recent_buyer_refunds, load_active_policy_schema
+from app.demo.summarizer import ScriptedSummarizer
 from app.models.case import ApprovalRequest
 from app.services.approvals import (
     ApprovalNotFoundError,
@@ -35,12 +37,27 @@ def list_approvals(
         query = query.filter(ApprovalRequest.status == "pending")
 
     approvals = query.order_by(ApprovalRequest.created_at.desc()).all()
+    active_policy = load_active_policy_schema(db, seller)
 
     results = []
     for app_req in approvals:
         c = app_req.case
         order = c.order if c else None
-        buyer_name = c.buyer.user.full_name if c and c.buyer and c.buyer.user else "Customer"
+        buyer = c.buyer if c else None
+        buyer_name = buyer.user.full_name if buyer and buyer.user else "Customer"
+        summary = (
+            ScriptedSummarizer.build_approval_summary(
+                approval=app_req,
+                case=c,
+                order=order,
+                seller=seller,
+                buyer=buyer,
+                policy=active_policy,
+                recent_refunds_30d=_count_recent_buyer_refunds(db, c.buyer_id),
+            )
+            if c is not None and order is not None
+            else None
+        )
         results.append(
             {
                 "id": app_req.id,
@@ -49,6 +66,7 @@ def list_approvals(
                 "buyer_name": buyer_name,
                 "reason": app_req.reason,
                 "auto_evaluation_summary": app_req.auto_evaluation_summary,
+                "summary": summary,
                 "requested_action": app_req.requested_action,
                 "requested_amount_minor": resolve_requested_amount_minor(app_req, order),
                 "currency": app_req.currency or (order.currency if order else "INR"),

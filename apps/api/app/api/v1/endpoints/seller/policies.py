@@ -10,6 +10,7 @@ from typing import NoReturn
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentSeller, DbSession
+from app.demo.summarizer import ScriptedSummarizer
 from app.models.seller import SellerPolicy
 from app.schemas.policy import (
     normalize_parsed_rules,
@@ -60,6 +61,9 @@ def _document_response(document: PolicyDocument) -> PolicyDocumentResponse:
         created_at=document.created_at,
         source=document.source,
         content_sha256=document.content_sha256,
+        plain_language_summary=(
+            ScriptedSummarizer.summarize_policy(policy) if policy is not None else []
+        ),
     )
 
 
@@ -80,6 +84,7 @@ def _publish_response(published: PublishedPolicy) -> PolicyPublishResponse:
         created_at=row.created_at,
         source=row.source or "structured",
         content_sha256=published.content_sha256,
+        plain_language_summary=ScriptedSummarizer.summarize_policy(policy),
     )
 
 

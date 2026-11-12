@@ -125,66 +125,66 @@ async def create_case(
         },
     )
 
-    # Immediately evaluate the complaint against the merchant's active policy
-    # and generate the resolution agent response (Gemini).
-    # LLM triage first: decide if we have enough info or need a clarifying question.
-    try:
-        service = ResolutionService()
-        triage = await service.triage_case(db, new_case.id)
+    # Unless the UI asked to defer execution so it can stream the Investigation
+    # timeline live over SSE, run initial triage and policy evaluation immediately.
+    if not data.defer_resolution:
+        try:
+            service = ResolutionService()
+            triage = await service.triage_case(db, new_case.id)
 
-        if triage.ready:
-            # Enough info — run full policy evaluation + Gemini explanation.
-            orchestrator = ResolutionOrchestrator(db=db)
-            await orchestrator.process_case_resolution(case_id=new_case.id)
-        else:
-            # Missing critical info — post a clarifying question and stay in
-            # "investigating" status so the buyer can answer in the chat room.
-            question_msg = CaseMessage(
+            if triage.ready:
+                # Enough info — run full policy evaluation + Gemini explanation.
+                orchestrator = ResolutionOrchestrator(db=db)
+                await orchestrator.process_case_resolution(case_id=new_case.id)
+            else:
+                # Missing critical info — post a clarifying question and stay in
+                # "investigating" status so the buyer can answer in the chat room.
+                question_msg = CaseMessage(
+                    case_id=new_case.id,
+                    sender_role="agent",
+                    message=triage.question,
+                    tool_calls=[
+                        {
+                            "tool_name": "triage_complaint",
+                            "tool_args": {"category": data.issue_category},
+                            "outcome": f"Need more info: {triage.reasoning}",
+                            "timestamp": now.isoformat(),
+                        }
+                    ],
+                    decision_badge="investigating",
+                    source=service._message_source(),
+                )
+                db.add(question_msg)
+                db.commit()
+
+            db.refresh(new_case)
+        except Exception:
+            logger.exception("Initial triage/resolution failed for case %s; recording fallback ack.", new_case.id)
+            db.rollback()
+            from app.demo import message_source as _demo_message_source
+
+            seller_fallback = db.query(Seller).filter(Seller.id == order.seller_id).first()
+            fallback_ack = CaseMessage(
                 case_id=new_case.id,
                 sender_role="agent",
-                message=triage.question,
+                message=(
+                    f"Hello. I am the autonomous resolution agent for {seller_fallback.store_name if seller_fallback else 'this merchant'}. "
+                    f"I have received your inquiry regarding order {order.order_number} and am cross-referencing "
+                    f"courier records and merchant return policies now."
+                ),
                 tool_calls=[
                     {
-                        "tool_name": "triage_complaint",
-                        "tool_args": {"category": data.issue_category},
-                        "outcome": f"Need more info: {triage.reasoning}",
+                        "tool_name": "verify_order_record",
+                        "tool_args": {"order_number": order.order_number},
+                        "outcome": "Order record retrieved. Payment status verified.",
                         "timestamp": now.isoformat(),
                     }
                 ],
-                decision_badge="investigating",
-                source=service._message_source(),
+                source=_demo_message_source(),
             )
-            db.add(question_msg)
+            db.add(fallback_ack)
             db.commit()
-
-        db.refresh(new_case)
-    except Exception:
-        logger.exception("Initial triage/resolution failed for case %s; recording fallback ack.", new_case.id)
-        db.rollback()
-        from app.demo import message_source as _demo_message_source
-
-        seller_fallback = db.query(Seller).filter(Seller.id == order.seller_id).first()
-        fallback_ack = CaseMessage(
-            case_id=new_case.id,
-            sender_role="agent",
-            message=(
-                f"Hello. I am the autonomous resolution agent for {seller_fallback.store_name if seller_fallback else 'this merchant'}. "
-                f"I have received your inquiry regarding order {order.order_number} and am cross-referencing "
-                f"courier records and merchant return policies now."
-            ),
-            tool_calls=[
-                {
-                    "tool_name": "verify_order_record",
-                    "tool_args": {"order_number": order.order_number},
-                    "outcome": "Order record retrieved. Payment status verified.",
-                    "timestamp": now.isoformat(),
-                }
-            ],
-            source=_demo_message_source(),
-        )
-        db.add(fallback_ack)
-        db.commit()
-        db.refresh(new_case)
+            db.refresh(new_case)
 
     seller = db.query(Seller).filter(Seller.id == new_case.seller_id).first()
 

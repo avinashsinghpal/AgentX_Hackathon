@@ -630,6 +630,22 @@ export default function SellerPoliciesPage() {
         </div>
       </div>
 
+      {active?.plain_language_summary && active.plain_language_summary.length > 0 ? (
+        <div
+          data-testid="policy-plain-language-summary"
+          className="p-4 rounded-md border border-border bg-card/20 space-y-2"
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
+            Plain-Language Rule Summary
+          </span>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs font-mono text-foreground/90 list-disc pl-4">
+            {active.plain_language_summary.map((line, idx) => (
+              <li key={idx}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {active && active.has_policy && !active.valid ? (
         <div className="p-3 rounded-md border border-destructive/30 bg-destructive/5 text-xs font-mono text-destructive flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />

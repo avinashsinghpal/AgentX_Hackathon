@@ -16,6 +16,14 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
+import { formatINR } from "@/lib/format";
+
+interface ApprovalSummary {
+  headline: string;
+  bullets: string[];
+  requested_amount_label?: string;
+  ceiling_label?: string;
+}
 
 interface ApprovalApiItem {
   id: string;
@@ -23,6 +31,7 @@ interface ApprovalApiItem {
   case_number: string;
   buyer_name: string;
   reason: string;
+  summary?: ApprovalSummary | null;
   requested_action: { type?: string; amount?: number } | string;
   requested_amount_minor: number;
   currency: string;
@@ -43,6 +52,7 @@ interface ApprovalItem {
   proposed_amount: number;
   proposed_currency: string;
   reason: string;
+  summary?: ApprovalSummary | null;
   requested_at: string;
   status: string;
 }
@@ -61,6 +71,7 @@ function toApprovalItem(item: ApprovalApiItem): ApprovalItem {
     proposed_amount: (item.requested_amount_minor ?? 0) / 100,
     proposed_currency: item.currency || item.order?.currency || "INR",
     reason: item.reason,
+    summary: item.summary ?? null,
     requested_at: item.created_at,
     status: item.status,
   };
@@ -153,22 +164,20 @@ export default function SellerApprovalsPage() {
             <button
               type="button"
               onClick={() => setFilter("pending")}
-              className={`px-3 py-1 rounded-full text-xs font-mono transition-colors ${
-                filter === "pending"
+              className={`px-3 py-1 rounded-full text-xs font-mono transition-colors ${filter === "pending"
                   ? "bg-foreground text-background font-medium"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               Pending ({pendingCount})
             </button>
             <button
               type="button"
               onClick={() => setFilter("all")}
-              className={`px-3 py-1 rounded-full text-xs font-mono transition-colors ${
-                filter === "all"
+              className={`px-3 py-1 rounded-full text-xs font-mono transition-colors ${filter === "all"
                   ? "bg-foreground text-background font-medium"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               All ({approvals.length})
             </button>
@@ -230,7 +239,7 @@ export default function SellerApprovalsPage() {
                       <span className="capitalize">{item.proposed_action.replace(/_/g, " ")}</span>
                     </td>
                     <td className="p-3.5 font-medium text-foreground">
-                      {item.proposed_currency} {Number(item.proposed_amount ?? 0).toFixed(2)}
+                      {formatINR(item.proposed_amount, item.proposed_currency)}
                     </td>
                     <td className="p-3.5 text-muted-foreground max-w-xs truncate" title={item.reason}>
                       {item.reason}
@@ -325,11 +334,31 @@ export default function SellerApprovalsPage() {
                 <div>
                   <span className="text-muted-foreground block text-[10px] uppercase">Proposed Amount</span>
                   <span className="text-foreground font-medium">
-                    {selectedApproval.proposed_currency}{" "}
-                    {Number(selectedApproval.proposed_amount ?? 0).toFixed(2)}
+                    {formatINR(selectedApproval.proposed_amount, selectedApproval.proposed_currency)}
                   </span>
                 </div>
               </div>
+
+              {selectedApproval.summary && (
+                <div
+                  data-testid="approval-1click-summary"
+                  className="p-3.5 rounded-md border border-border bg-foreground/[0.03] space-y-2"
+                >
+                  <span className="text-muted-foreground block text-[10px] uppercase">
+                    1-Click Decision Summary
+                  </span>
+                  <p className="text-foreground font-medium">
+                    {selectedApproval.summary.headline}
+                  </p>
+                  <ul className="space-y-1 text-[11px] text-muted-foreground list-disc pl-4">
+                    {(selectedApproval.summary.bullets || []).map((bullet, idx) => (
+                      <li key={idx} className="leading-snug text-foreground/90">
+                        {bullet}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div>
                 <span className="text-muted-foreground block text-[10px] uppercase mb-1">Issue Reported</span>

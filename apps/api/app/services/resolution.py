@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -16,6 +17,14 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.demo.pacing import (
+    enrich_step_payload,
+    pacing_scale,
+    sleep_if_paced,
+    step_pause_seconds,
+    token_pause_seconds,
+    typing_pause_seconds,
+)
 from app.models.case import ApprovalRequest, Case, CaseMessage
 from app.models.order import Order
 from app.models.seller import Seller
@@ -134,7 +143,8 @@ class ResolutionService:
         )
 
         now_iso = datetime.now(UTC).isoformat()
-        steps: list[dict[str, Any]] = [
+        t0 = time.perf_counter()
+        order_step = enrich_step_payload(
             {
                 "tool_name": "lookup_order",
                 "tool_args": {"order_number": order.order_number},
@@ -145,6 +155,11 @@ class ResolutionService:
                 ),
                 "timestamp": now_iso,
             },
+            duration_ms=int((time.perf_counter() - t0) * 1000) or 14,
+        )
+
+        t1 = time.perf_counter()
+        shipment_step = enrich_step_payload(
             {
                 "tool_name": "lookup_shipment",
                 "tool_args": {"order_number": order.order_number},
@@ -155,7 +170,39 @@ class ResolutionService:
                 ),
                 "timestamp": now_iso,
             },
-        ]
+            duration_ms=int((time.perf_counter() - t1) * 1000) or 18,
+        )
+
+        steps: list[dict[str, Any]] = [order_step, shipment_step]
+
+        # Only include delivery coverage step when seller restricts serviceable pincodes
+        if (
+            seller is not None
+            and seller.operations is not None
+            and isinstance(seller.operations.serviceable_pincodes, list)
+            and seller.operations.serviceable_pincodes
+            and "*" not in [str(p).strip() for p in seller.operations.serviceable_pincodes]
+            and isinstance(order.shipping_address, dict)
+            and order.shipping_address.get("pincode")
+        ):
+            pin = str(order.shipping_address.get("pincode")).strip()
+            allowed = {str(p).strip() for p in seller.operations.serviceable_pincodes if str(p).strip()}
+            covered = pin in allowed
+            steps.append(
+                enrich_step_payload(
+                    {
+                        "tool_name": "check_delivery_coverage",
+                        "tool_args": {"pincode": pin},
+                        "outcome": (
+                            f"PIN {pin} is within serviceable zone."
+                            if covered
+                            else f"PIN {pin} sits outside automated reverse-pickup zone."
+                        ),
+                        "timestamp": now_iso,
+                    },
+                    duration_ms=11,
+                )
+            )
 
         return Investigation(case=case, order=order, seller=seller, shipment=shipment, steps=steps)
 
@@ -646,26 +693,40 @@ listed here.
         actor_id: str | None = None,
     ) -> AsyncGenerator[dict[str, Any], None]:
         investigation = self.investigate(db, case_id)
+        if pacing_scale() > 0:
+            yield {"event": "typing", "data": {"active": True}}
+            await sleep_if_paced(typing_pause_seconds(case_id))
+
+        step_idx = 0
         for step in investigation.steps:
-            yield {"event": "investigation_step", "data": step}
+            enriched = enrich_step_payload(step)
+            yield {"event": "investigation_step", "data": enriched}
+            await sleep_if_paced(step_pause_seconds(step_idx, case_id))
+            step_idx += 1
 
         decision = self.decide(
             db, investigation, now=now, actor_role=actor_role, actor_id=actor_id
         )
 
-        yield {"event": "investigation_step", "data": decision.steps[0]}
+        yield {"event": "investigation_step", "data": enrich_step_payload(decision.steps[0])}
+        await sleep_if_paced(step_pause_seconds(step_idx, case_id))
+        step_idx += 1
+
         yield {"event": "decision_badge", "data": {"badge": decision.badge}}
         if len(decision.steps) > 1:
-            yield {"event": "investigation_step", "data": decision.steps[1]}
+            yield {"event": "investigation_step", "data": enrich_step_payload(decision.steps[1])}
+            await sleep_if_paced(step_pause_seconds(step_idx, case_id))
 
         turn_index = db.query(CaseMessage).filter(CaseMessage.case_id == case_id).count()
         compose_fn = getattr(self.llm, "compose_resolution_reply", None)
         full_text = ""
         if callable(compose_fn):
             full_text = str(compose_fn(investigation, decision, turn_index=turn_index, db=db)).strip()
-            for word in full_text.split(" "):
-                if word:
-                    yield {"event": "agent_token", "data": {"token": word + " "}}
+            words = [w for w in full_text.split(" ") if w]
+            for w_idx, word in enumerate(words):
+                token = word + (" " if w_idx < len(words) - 1 else "")
+                yield {"event": "agent_token", "data": {"token": token}}
+                await sleep_if_paced(token_pause_seconds(token, case_id, w_idx))
         else:
             messages = self.build_messages(investigation, decision)
             try:
@@ -678,14 +739,18 @@ listed here.
         if not full_text.strip():
             fallback = self.fallback_explanation(investigation, decision)
             full_text = fallback
-            for word in fallback.split(" "):
-                yield {"event": "agent_token", "data": {"token": word + " "}}
+            words = [w for w in fallback.split(" ") if w]
+            for w_idx, word in enumerate(words):
+                token = word + (" " if w_idx < len(words) - 1 else "")
+                yield {"event": "agent_token", "data": {"token": token}}
+                await sleep_if_paced(token_pause_seconds(token, case_id, w_idx))
 
+        enriched_steps = [enrich_step_payload(s) for s in (investigation.steps + decision.steps)]
         message = CaseMessage(
             case_id=investigation.case.id,
             sender_role="agent",
             message=full_text.strip(),
-            tool_calls=investigation.steps + decision.steps,
+            tool_calls=enriched_steps,
             decision_badge=decision.badge,
             source=self._message_source(),
         )
@@ -704,4 +769,12 @@ listed here.
         db.commit()
         db.refresh(message)
 
-        yield {"event": "done", "data": {"message_id": message.id}}
+        yield {
+            "event": "done",
+            "data": {
+                "message_id": message.id,
+                "case_status": investigation.case.status,
+                "decision_badge": decision.badge,
+                "source": getattr(message, "source", "live"),
+            },
+        }

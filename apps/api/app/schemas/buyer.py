@@ -12,6 +12,9 @@ class SellerPublicItem(BaseModel):
     auto_approve_max_amount: float = 2000.0
     shipping_fee_bearer: str = "seller"
     orders_count: int = 0
+    status: str = "active"
+    accepting_complaints: bool = True
+    invited: bool = False
 
 
 class InviteInfoResponse(BaseModel):
@@ -70,6 +73,7 @@ class CaseCreateRequest(BaseModel):
     issue_category: str
     customer_narrative: str = Field(min_length=5, max_length=5000)
     evidence_urls: list[str] = Field(default_factory=list)
+    defer_resolution: bool = False
 
     @field_validator("evidence_urls", mode="before")
     @classmethod

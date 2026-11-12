@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
+import { formatINR } from "@/lib/format";
 
 interface OrderOption {
   id: string;
@@ -166,13 +167,14 @@ function ComplaintForm() {
           issue_category: category,
           customer_narrative: narrative.trim(),
           evidence_urls: evidenceIds,
+          defer_resolution: true,
         }),
       });
 
       if (res.ok) {
         const data = await res.json();
         toast.success(`Case ${data.case_number} opened with autonomous agent`);
-        router.push("/buyer/cases");
+        router.push(`/buyer/cases/${data.id}?stream=1`);
       } else {
         const err = await res.json();
         const message =
@@ -214,8 +216,7 @@ function ComplaintForm() {
             >
               {orders.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.order_number} &bull; {o.seller_name} &bull; {o.currency}{" "}
-                  {Number(o.total_amount ?? 0).toFixed(2)} ({o.order_status})
+                  {o.order_number} &bull; {o.seller_name} &bull; {formatINR(o.total_amount, o.currency)} ({o.order_status})
                 </option>
               ))}
             </select>

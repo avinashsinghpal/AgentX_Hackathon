@@ -99,6 +99,7 @@ class PolicyDocumentResponse(BaseModel):
     created_at: datetime | None = None
     source: str | None = None
     content_sha256: str | None = None
+    plain_language_summary: list[str] = Field(default_factory=list)
 
 
 class PolicyHistoryItem(BaseModel):
@@ -154,6 +155,7 @@ class PolicyPublishResponse(BaseModel):
     created_at: datetime | None = None
     source: str
     content_sha256: str
+    plain_language_summary: list[str] = Field(default_factory=list)
 
 
 def monetary_minor_model(policy: PolicySchema) -> PolicyMonetaryMinor:

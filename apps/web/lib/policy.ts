@@ -87,6 +87,7 @@ export interface PolicyDocumentResponse {
   created_at: string | null;
   source: string | null;
   content_sha256: string | null;
+  plain_language_summary?: string[];
 }
 
 export interface PolicyHistoryItem {
@@ -135,6 +136,7 @@ export interface PolicyPublishResponse {
   created_at: string | null;
   source: string;
   content_sha256: string;
+  plain_language_summary?: string[];
 }
 
 export interface PolicyValidationDetail {

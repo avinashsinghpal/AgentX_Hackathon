@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
 import { isDemoMode } from "@/lib/demo";
+import { formatINR } from "@/lib/format";
 
 interface SellerMetrics {
   total_orders: number;
@@ -311,7 +312,7 @@ export default function SellerDashboardPage() {
                       <td className="p-3.5 text-muted-foreground">{o.buyer_name}</td>
                       <td className="p-3.5 text-muted-foreground">{o.items_count} item{o.items_count > 1 ? "s" : ""}</td>
                       <td className="p-3.5 text-foreground font-medium">
-                        {o.currency} {Number(o.total_amount ?? 0).toFixed(2)}
+                        {formatINR(o.total_amount, o.currency)}
                       </td>
                       <td className="p-3.5">
                         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] border border-border bg-foreground/[0.03]">

@@ -17,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { DemoFooterLabel } from "@/components/demo/demo-footer-label";
+import { NotificationsBell } from "@/components/notifications-bell";
 
 const navigationItems = [
   { name: "Dashboard", href: "/seller/dashboard", icon: LayoutDashboard },
@@ -70,14 +72,17 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
             <span className="text-[10px] font-mono text-muted-foreground uppercase">Merchant Console</span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 border border-border rounded-sm text-foreground"
-          aria-label="Toggle menu"
-        >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationsBell role="seller" />
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 border border-border rounded-sm text-foreground"
+            aria-label="Toggle menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </header>
 
       {/* Sidebar for Desktop & Mobile Overlay */}
@@ -88,18 +93,21 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
       >
         <div>
           {/* Brand header */}
-          <div className="hidden md:flex items-center gap-3 mb-8">
-            <div className="w-9 h-9 rounded-sm border border-border flex items-center justify-center text-foreground bg-foreground/[0.02]">
-              <Store className="w-4 h-4" />
+          <div className="hidden md:flex items-center justify-between gap-2 mb-8">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-sm border border-border flex items-center justify-center text-foreground bg-foreground/[0.02] shrink-0">
+                <Store className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <Link href="/" className="font-display text-xl tracking-tight block hover:opacity-80 transition-opacity truncate">
+                  SellerResolve
+                </Link>
+                <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest block">
+                  Merchant Console
+                </span>
+              </div>
             </div>
-            <div>
-              <Link href="/" className="font-display text-xl tracking-tight block hover:opacity-80 transition-opacity">
-                SellerResolve
-              </Link>
-              <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest block">
-                Merchant Console
-              </span>
-            </div>
+            <NotificationsBell role="seller" />
           </div>
 
           {/* Navigation Links */}
@@ -150,6 +158,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
             <ShieldOff className="w-3.5 h-3.5" />
             <span>{signingOutAll ? "Signing Out Everywhere..." : "Sign out of all sessions"}</span>
           </button>
+          <DemoFooterLabel className="pt-2 border-t border-border/60 w-full" />
         </div>
       </aside>
 
