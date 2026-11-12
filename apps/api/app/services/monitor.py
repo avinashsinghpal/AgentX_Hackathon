@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.logging import logger
 from app.db.session import SessionLocal
+from app.demo import message_source as _demo_message_source
 from app.models.action import Action
 from app.models.case import Case, CaseMessage
 from app.models.order import Order
@@ -186,6 +187,7 @@ def run_delay_monitor_cycle(
                             "The compensation will be retried, and it cannot be duplicated."
                         ),
                         decision_badge="needs_approval",
+                        source=_demo_message_source(),
                     )
                 )
                 db.commit()
@@ -224,6 +226,7 @@ def run_delay_monitor_cycle(
                     }
                 ],
                 decision_badge="executed",
+                source=_demo_message_source(),
             )
         )
         db.commit()

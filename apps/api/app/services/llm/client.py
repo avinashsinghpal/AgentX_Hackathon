@@ -259,6 +259,14 @@ def get_llm_client() -> LLMClient:
         or "gemini-3.1-flash-lite-preview"
     ).strip()
 
+    if provider == "scripted":
+        env = (getattr(settings, "ENV", "development") or "development").strip().lower()
+        if env in {"production", "prod", "staging"} or not bool(getattr(settings, "DEMO_MODE", False)):
+            raise ValueError("LLM_PROVIDER='scripted' requires DEMO_MODE=true outside production.")
+        from app.demo.responder import ScriptedResponder
+
+        return ScriptedResponder()
+
     if provider == "gemini" and api_key and api_key.strip():
         return GeminiLLMClient(api_key=api_key.strip(), model=model)
 

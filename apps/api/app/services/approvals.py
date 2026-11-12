@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.demo import message_source as _demo_message_source
 from app.models.case import ApprovalRequest, Case, CaseMessage
 from app.models.order import Order
 from app.models.policy_evaluation import PolicyEvaluation
@@ -285,6 +286,7 @@ class ApprovalService:
                     sender_role="seller",
                     message=message,
                     decision_badge="not_eligible",
+                    source=_demo_message_source(),
                 )
             )
 
@@ -363,6 +365,7 @@ class ApprovalService:
                     sender_role="seller",
                     message=message,
                     decision_badge="executed",
+                    source=_demo_message_source(),
                 )
             )
         else:
@@ -377,6 +380,7 @@ class ApprovalService:
                         "The action was not completed and can be retried safely."
                     ),
                     decision_badge="needs_approval",
+                    source=_demo_message_source(),
                 )
             )
         db.commit()

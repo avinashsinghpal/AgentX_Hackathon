@@ -152,6 +152,7 @@ async def create_case(
                     }
                 ],
                 decision_badge="investigating",
+                source=service._message_source(),
             )
             db.add(question_msg)
             db.commit()
@@ -160,6 +161,8 @@ async def create_case(
     except Exception:
         logger.exception("Initial triage/resolution failed for case %s; recording fallback ack.", new_case.id)
         db.rollback()
+        from app.demo import message_source as _demo_message_source
+
         seller_fallback = db.query(Seller).filter(Seller.id == order.seller_id).first()
         fallback_ack = CaseMessage(
             case_id=new_case.id,
@@ -177,6 +180,7 @@ async def create_case(
                     "timestamp": now.isoformat(),
                 }
             ],
+            source=_demo_message_source(),
         )
         db.add(fallback_ack)
         db.commit()
@@ -306,6 +310,7 @@ def get_case_detail(
             message=m.message,
             tool_calls=m.tool_calls,
             decision_badge=m.decision_badge,
+            source=getattr(m, "source", "live"),
             created_at=m.created_at.isoformat(),
         )
         for m in messages

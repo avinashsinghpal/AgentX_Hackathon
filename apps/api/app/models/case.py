@@ -232,5 +232,11 @@ class CaseMessage(Base):
         String(32),
         nullable=True,
     )  # "executed" | "needs_approval" | "not_eligible"
+    source: Mapped[str] = mapped_column(
+        String(16),
+        default="live",
+        server_default="live",
+        nullable=False,
+    )  # "live" | "scripted" | "system"
 
     case: Mapped["Case"] = relationship("Case", back_populates="messages")

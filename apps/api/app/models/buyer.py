@@ -30,6 +30,12 @@ class Buyer(Base):
         JSONType,
         nullable=True,
     )
+    preferred_language: Mapped[str] = mapped_column(
+        String(16),
+        default="en",
+        server_default="en",
+        nullable=False,
+    )  # "en" | "hi" | "hinglish"
 
     user: Mapped["User"] = relationship("User", back_populates="buyer")
     orders: Mapped[list["Order"]] = relationship(

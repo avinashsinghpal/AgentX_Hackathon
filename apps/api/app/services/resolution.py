@@ -524,7 +524,13 @@ listed here.
         self,
         investigation: Investigation,
         decision: DecisionOutcome,
+        *,
+        turn_index: int = 0,
     ) -> str:
+        compose_fn = getattr(self.llm, "compose_resolution_reply", None)
+        if callable(compose_fn):
+            return str(compose_fn(investigation, decision, turn_index=turn_index)).strip()
+
         messages = self.build_messages(investigation, decision)
         try:
             response = await self.llm.generate_response(messages)
@@ -534,6 +540,11 @@ listed here.
             # A generation failure must never roll back or alter the verified
             # policy decision or an already-completed action.
             return self.fallback_explanation(investigation, decision)
+
+    def _message_source(self) -> str:
+        if callable(getattr(self.llm, "compose_resolution_reply", None)):
+            return "scripted"
+        return "live"
 
     # -------------------------------------------------------------------- resolve
     async def resolve_case(
@@ -550,7 +561,8 @@ listed here.
         decision = self.decide(
             db, investigation, now=now, actor_role=actor_role, actor_id=actor_id
         )
-        explanation = await self.explain(investigation, decision)
+        turn_index = db.query(CaseMessage).filter(CaseMessage.case_id == case_id).count()
+        explanation = await self.explain(investigation, decision, turn_index=turn_index)
 
         message: CaseMessage | None = None
         if persist_message:
@@ -560,6 +572,7 @@ listed here.
                 message=explanation,
                 tool_calls=investigation.steps + decision.steps,
                 decision_badge=decision.badge,
+                source=self._message_source(),
             )
             db.add(message)
             db.commit()
@@ -600,14 +613,22 @@ listed here.
         if len(decision.steps) > 1:
             yield {"event": "investigation_step", "data": decision.steps[1]}
 
-        messages = self.build_messages(investigation, decision)
+        turn_index = db.query(CaseMessage).filter(CaseMessage.case_id == case_id).count()
+        compose_fn = getattr(self.llm, "compose_resolution_reply", None)
         full_text = ""
-        try:
-            async for token in self.llm.stream_response(messages):
-                full_text += token
-                yield {"event": "agent_token", "data": {"token": token}}
-        except Exception:
-            full_text = ""
+        if callable(compose_fn):
+            full_text = str(compose_fn(investigation, decision, turn_index=turn_index)).strip()
+            for word in full_text.split(" "):
+                if word:
+                    yield {"event": "agent_token", "data": {"token": word + " "}}
+        else:
+            messages = self.build_messages(investigation, decision)
+            try:
+                async for token in self.llm.stream_response(messages):
+                    full_text += token
+                    yield {"event": "agent_token", "data": {"token": token}}
+            except Exception:
+                full_text = ""
 
         if not full_text.strip():
             fallback = self.fallback_explanation(investigation, decision)
@@ -621,6 +642,7 @@ listed here.
             message=full_text.strip(),
             tool_calls=investigation.steps + decision.steps,
             decision_badge=decision.badge,
+            source=self._message_source(),
         )
         db.add(message)
         db.commit()

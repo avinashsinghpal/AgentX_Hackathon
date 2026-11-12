@@ -68,6 +68,7 @@ async def send_chat_message(
                     }
                 ],
                 decision_badge="investigating",
+                source=service._message_source(),
             )
             db.add(question_msg)
             db.commit()
@@ -78,6 +79,7 @@ async def send_chat_message(
                 message=question_msg.message,
                 tool_calls=question_msg.tool_calls,
                 decision_badge=question_msg.decision_badge,
+                source=getattr(question_msg, "source", "live"),
                 created_at=question_msg.created_at.isoformat(),
             )
 
@@ -93,6 +95,7 @@ async def send_chat_message(
         message=agent_msg.message,
         tool_calls=agent_msg.tool_calls,
         decision_badge=agent_msg.decision_badge,
+        source=getattr(agent_msg, "source", "live"),
         created_at=agent_msg.created_at.isoformat(),
     )
 

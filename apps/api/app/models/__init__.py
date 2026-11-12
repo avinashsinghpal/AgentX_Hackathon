@@ -3,6 +3,7 @@ from app.models.audit import AuditChainState, AuditLog
 from app.models.buyer import Buyer
 from app.models.case import ApprovalRequest, Case, CaseMessage
 from app.models.file_upload import FileUpload
+from app.models.notification import Notification
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.policy_evaluation import PolicyEvaluation
@@ -27,6 +28,7 @@ __all__ = [
     "Case",
     "CaseMessage",
     "FileUpload",
+    "Notification",
     "Order",
     "OrderItem",
     "PolicyEvaluation",

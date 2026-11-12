@@ -110,6 +110,7 @@ class CaseMessageItem(BaseModel):
     message: str
     tool_calls: list[dict[str, Any]] | None = None
     decision_badge: str | None = None
+    source: str = "live"
     created_at: str
 
 

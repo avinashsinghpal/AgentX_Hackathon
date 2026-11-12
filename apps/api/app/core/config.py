@@ -40,6 +40,9 @@ class Settings(BaseSettings):
 
     DEMO_MODE: bool = False
     SEED_DEMO: bool = False
+    DEMO_PACING_SCALE: float = 1.0
+    DEMO_LIVE_FALLBACK: bool = False
+    DEMO_PASSWORD: str | None = None
 
     GEMINI_API_KEY: str | None = None
     LLM_PROVIDER: str = "fake"
@@ -83,9 +86,12 @@ class Settings(BaseSettings):
         if self.DATABASE_URL and forbidden_pwd in self.DATABASE_URL:
             raise ValueError(f"DATABASE_URL must not contain default password '{forbidden_pwd}'.")
 
+        if self.DEMO_PACING_SCALE < 0:
+            raise ValueError("DEMO_PACING_SCALE must be non-negative.")
+
         provider = (self.LLM_PROVIDER or "fake").strip().lower()
-        if provider not in {"gemini", "fake"}:
-            raise ValueError("LLM_PROVIDER must be 'gemini' or 'fake'.")
+        if provider not in {"gemini", "fake", "scripted"}:
+            raise ValueError("LLM_PROVIDER must be 'gemini', 'fake', or 'scripted'.")
         self.LLM_PROVIDER = provider
 
         if is_prod:
@@ -108,9 +114,11 @@ class Settings(BaseSettings):
                     "outside development/testing."
                 )
 
-            if self.DEMO_MODE or self.SEED_DEMO:
-                raise ValueError("DEMO_MODE and SEED_DEMO must not be enabled in production.")
+            if self.DEMO_MODE or self.SEED_DEMO or self.DEMO_LIVE_FALLBACK or provider == "scripted":
+                raise ValueError("DEMO_MODE, SEED_DEMO, and LLM_PROVIDER='scripted' must not be enabled in production.")
         else:
+            if provider == "scripted" and not self.DEMO_MODE:
+                raise ValueError("LLM_PROVIDER='scripted' requires DEMO_MODE=true.")
             if not self.DATABASE_URL:
                 self.DATABASE_URL = DEV_FALLBACK_DATABASE_URL
             if not self.AUDIT_HMAC_KEY:
