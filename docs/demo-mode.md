@@ -75,3 +75,4 @@ Dataset totals created by `demo-reset`:
 ## 5. Hackathon Submission Disclosure Paragraph
 
 > **Demo Mode Disclosure:** The walkthrough video uses SellerResolve's Demo Mode (`LLM_PROVIDER=scripted`, `DEMO_MODE=true`), in which only the natural-language phrasing and typing pacing are deterministically templated (`source = "scripted"`). All backend workflows in the video—authentication sessions, CSRF protection, order and shipment lookups, the deterministic Python policy engine, INR refund and return execution, seller 1-click approvals, proactive delay scanning, and the HMAC-SHA256 audit log chain—execute live against PostgreSQL. All merchant names, customer personas, and order records are fictional (`@example.com` / `@example.org`).
+

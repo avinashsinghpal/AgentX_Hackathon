@@ -59,3 +59,4 @@ class SessionModel(Base):
     __table_args__ = (
         Index("ix_sessions_user_id_revoked_at", "user_id", "revoked_at"),
     )
+

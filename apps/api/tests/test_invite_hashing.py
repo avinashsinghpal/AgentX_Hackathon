@@ -149,3 +149,4 @@ def test_revoke_invite_endpoint_and_idempotence(client: TestClient, db) -> None:
         headers=buyer_headers,
     )
     assert accept_res.status_code in (400, 404)
+

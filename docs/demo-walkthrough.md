@@ -71,3 +71,4 @@ A repeatable, scene-by-scene recording script using seeded INR personas in Demo 
    - Point out the **1-Click Decision Summary** box showing real INR ceiling vs requested amount and 30-day buyer refund history.
    - Click **Approve Resolution** to trigger real refund/action execution and audit logging.
 6. Open `/seller/audit` and click **Verify Chain Integrity** to confirm the entire HMAC-SHA256 audit log verifies intact end-to-end.
+

@@ -34,3 +34,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     with op.batch_alter_table("audit_logs") as batch:
         batch.drop_column("hash_version")
+

@@ -76,3 +76,4 @@ def downgrade() -> None:
     op.drop_index("ix_sessions_token_hash", table_name="sessions")
     op.drop_index("ix_sessions_id", table_name="sessions")
     op.drop_table("sessions")
+

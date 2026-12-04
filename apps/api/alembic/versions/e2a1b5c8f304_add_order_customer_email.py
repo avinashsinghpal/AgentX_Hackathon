@@ -56,3 +56,4 @@ def downgrade() -> None:
     )
     with op.batch_alter_table("orders") as batch:
         batch.drop_column("customer_email")
+

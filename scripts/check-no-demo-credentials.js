@@ -67,3 +67,4 @@ if (violations > 0) {
   console.log("Passed: Zero exposed demo credentials in apps/web/app.");
   process.exit(0);
 }
+

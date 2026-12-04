@@ -68,3 +68,4 @@ if (violations > 0) {
   console.log('Passed: No raw mutating fetch calls found outside apps/web/lib/api-client.ts.');
   process.exit(0);
 }
+
